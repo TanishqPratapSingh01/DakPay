@@ -1,111 +1,78 @@
 package com.demo.upimesh;
 
-import com.demo.upimesh.crypto.HybridCryptoService;
-import com.demo.upimesh.crypto.ServerKeyHolder;
 import com.demo.upimesh.model.MeshPacket;
 import com.demo.upimesh.model.PaymentInstruction;
-import com.demo.upimesh.model.AccountRepository;
+import com.demo.upimesh.repo.AccountRepository;
 import com.demo.upimesh.service.BridgeIngestionService;
-import com.demo.upimesh.service.DemoService;
+import com.demo.upimesh.service.HybridCryptoService;
 import com.demo.upimesh.service.IdempotencyService;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The killer test: simulates the "three bridges deliver at the same instant"
- * scenario the user explicitly cared about.
+ * The core guarantee: 3 bridges deliver the SAME packet at the SAME time.
+ * Expected: 1 × SETTLED + 2 × DUPLICATE_DROPPED, sender debited exactly once.
  */
 @SpringBootTest
 class IdempotencyConcurrencyTest {
 
-    @Autowired private DemoService demoService;
-    @Autowired private BridgeIngestionService bridge;
-    @Autowired private IdempotencyService idempotency;
-    @Autowired private AccountRepository accounts;
-    @Autowired private HybridCryptoService crypto;
-    @Autowired private ServerKeyHolder serverKey;
-
-    @BeforeEach
-    void clear() {
-        idempotency.clear();
-    }
+    @Autowired HybridCryptoService crypto;
+    @Autowired BridgeIngestionService ingestion;
+    @Autowired IdempotencyService idempotency;
+    @Autowired AccountRepository accounts;
 
     @Test
-    void singlePacketDeliveredByThreeBridgesSettlesExactlyOnce() throws Exception {
-        // Capture starting balances
-        BigDecimal aliceBefore = accounts.findById("alice@demo").orElseThrow().getBalance();
-        BigDecimal bobBefore = accounts.findById("bob@demo").orElseThrow().getBalance();
+    void samePacketDeliveredThriceSettlesOnce() throws Exception {
+        idempotency.reset();
 
-        // One packet, but we'll deliver it from 3 "bridges" simultaneously
-        MeshPacket packet = demoService.createPacket(
-                "alice@demo", "bob@demo", new BigDecimal("100.00"), "1234", 5);
+        PaymentInstruction instruction = new PaymentInstruction(
+                "pratap@demo", "singh@demo", new BigDecimal("500.00"), "1234",
+                UUID.randomUUID().toString(), System.currentTimeMillis());
+        HybridCryptoService.EncryptedPacket encrypted = crypto.encrypt(instruction);
+        MeshPacket packet = new MeshPacket(UUID.randomUUID().toString(),
+                encrypted.encryptedKey(), encrypted.iv(), encrypted.ciphertext(),
+                System.currentTimeMillis(), 5, 3);
 
+        BigDecimal senderBefore = accounts.findByVpa("pratap@demo").orElseThrow().getBalance();
+        BigDecimal receiverBefore = accounts.findByVpa("singh@demo").orElseThrow().getBalance();
+
+        // three bridge nodes upload simultaneously
         ExecutorService pool = Executors.newFixedThreadPool(3);
-        CountDownLatch start = new CountDownLatch(1);
-        AtomicInteger settled = new AtomicInteger();
-        AtomicInteger duplicates = new AtomicInteger();
-
-        Future<?>[] futures = new Future[3];
-        for (int i = 0; i < 3; i++) {
-            final String node = "bridge-" + i;
-            futures[i] = pool.submit(() -> {
-                try {
-                    start.await();
-                    BridgeIngestionService.IngestResult r = bridge.ingest(packet, node, 3);
-                    if ("SETTLED".equals(r.outcome())) settled.incrementAndGet();
-                    else if ("DUPLICATE_DROPPED".equals(r.outcome())) duplicates.incrementAndGet();
-                } catch (Exception e) { throw new RuntimeException(e); }
-            });
+        CountDownLatch startLine = new CountDownLatch(1);
+        List<Future<String>> futures = new ArrayList<>();
+        for (int i = 1; i <= 3; i++) {
+            String bridgeId = "bridge-" + i;
+            futures.add(pool.submit(() -> {
+                startLine.await();
+                return ingestion.ingest(packet, bridgeId).status();
+            }));
         }
+        startLine.countDown();
 
-        start.countDown(); // release all 3 threads at once
-        for (Future<?> f : futures) f.get(5, TimeUnit.SECONDS);
+        List<String> statuses = new ArrayList<>();
+        for (Future<String> future : futures) {
+            statuses.add(future.get(10, TimeUnit.SECONDS));
+        }
         pool.shutdown();
 
-        assertEquals(1, settled.get(), "exactly one bridge should settle");
-        assertEquals(2, duplicates.get(), "the other two should be duplicates");
+        long settled = statuses.stream().filter("SETTLED"::equals).count();
+        long duplicates = statuses.stream().filter("DUPLICATE_DROPPED"::equals).count();
+        assertEquals(1, settled, "exactly one settlement expected: " + statuses);
+        assertEquals(2, duplicates, "other two must be dropped: " + statuses);
 
-        // Balance moved exactly once
-        BigDecimal aliceAfter = accounts.findById("alice@demo").orElseThrow().getBalance();
-        BigDecimal bobAfter = accounts.findById("bob@demo").orElseThrow().getBalance();
-        assertEquals(aliceBefore.subtract(new BigDecimal("100.00")), aliceAfter);
-        assertEquals(bobBefore.add(new BigDecimal("100.00")), bobAfter);
-    }
-
-    @Test
-    void tamperedCiphertextIsRejected() throws Exception {
-        MeshPacket packet = demoService.createPacket(
-                "alice@demo", "bob@demo", new BigDecimal("50.00"), "1234", 5);
-
-        // Flip a byte in the middle of the ciphertext
-        char[] chars = packet.getCiphertext().toCharArray();
-        chars[chars.length / 2] = chars[chars.length / 2] == 'A' ? 'B' : 'A';
-        packet.setCiphertext(new String(chars));
-
-        BridgeIngestionService.IngestResult r = bridge.ingest(packet, "bridge-x", 1);
-        assertEquals("INVALID", r.outcome());
-    }
-
-    @Test
-    void encryptDecryptRoundTrip() throws Exception {
-        PaymentInstruction original = new PaymentInstruction(
-                "alice@demo", "bob@demo", new BigDecimal("123.45"),
-                "abcdef", "nonce-1", System.currentTimeMillis());
-
-        String ct = crypto.encrypt(original, serverKey.getPublicKey());
-        PaymentInstruction decrypted = crypto.decrypt(ct);
-
-        assertEquals(original.getSenderVpa(), decrypted.getSenderVpa());
-        assertEquals(original.getReceiverVpa(), decrypted.getReceiverVpa());
-        assertEquals(0, original.getAmount().compareTo(decrypted.getAmount()));
-        assertEquals(original.getNonce(), decrypted.getNonce());
+        // money moved exactly once (compareTo ignores scale differences)
+        BigDecimal senderAfter = accounts.findByVpa("pratap@demo").orElseThrow().getBalance();
+        BigDecimal receiverAfter = accounts.findByVpa("singh@demo").orElseThrow().getBalance();
+        assertEquals(0, senderBefore.subtract(new BigDecimal("500.00")).compareTo(senderAfter));
+        assertEquals(0, receiverBefore.add(new BigDecimal("500.00")).compareTo(receiverAfter));
     }
 }

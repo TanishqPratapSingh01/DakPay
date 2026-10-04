@@ -1,4 +1,4 @@
-package com.demo.upimesh.controller;
+package com.demo.upimesh.web;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class DashboardController {
 
     @GetMapping("/")
-    public String home() {
-        return "dashboard";
+    public String dashboard() {
+        return "dashboard";   // src/main/resources/templates/dashboard.html
     }
 }

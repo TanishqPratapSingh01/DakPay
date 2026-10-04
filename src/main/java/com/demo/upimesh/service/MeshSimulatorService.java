@@ -1,131 +1,127 @@
 package com.demo.upimesh.service;
 
 import com.demo.upimesh.model.MeshPacket;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Simulates the Bluetooth mesh.
+ * The simulated offline mesh: 4 virtual phones arranged in a ring.
  *
- * Each VirtualDevice represents a phone. The "gossip" step picks pairs of
- * devices that are nearby (we just say all devices are nearby for the demo)
- * and copies packets between them, decrementing TTL each hop.
+ *   phone-pratap ──▶ phone-relay-1 ──▶ phone-relay-2 ──▶ phone-bridge-42 ──┐
+ *        ▲                                                                  │
+ *        └──────────────────────────────────────────────────────────────────┘
  *
- * When a device with internet (a "bridge node") holds a packet, the demo's
- * /api/mesh/flush endpoint causes it to actually POST that packet to our
- * backend — simulating the moment a phone walks outside and gets 4G.
+ * One "gossip round" moves every packet exactly ONE hop forward.
+ * phone-bridge-42 has internet, so a packet resting there can be uploaded.
  */
 @Service
 public class MeshSimulatorService {
 
-    private static final Logger log = LoggerFactory.getLogger(MeshSimulatorService.class);
+    // A simulated phone. Nested class keeps the project small and readable.
+    public static class VirtualDevice {
+        private final String id;
+        private final boolean hasInternet;
+        private final Map<String, MeshPacket> packets = new ConcurrentHashMap<>();
 
-    private final Map<String, VirtualDevice> devices = new ConcurrentHashMap<>();
-
-    public MeshSimulatorService() {
-        // Default scenario: 4 offline phones in a basement, 1 phone outside with 4G
-        seedDefaultDevices();
-    }
-
-    private void seedDefaultDevices() {
-        devices.put("phone-alice",   new VirtualDevice("phone-alice",   false));
-        devices.put("phone-stranger1", new VirtualDevice("phone-stranger1", false));
-        devices.put("phone-stranger2", new VirtualDevice("phone-stranger2", false));
-        devices.put("phone-stranger3", new VirtualDevice("phone-stranger3", false));
-        devices.put("phone-bridge",  new VirtualDevice("phone-bridge",  true));
-    }
-
-    public Collection<VirtualDevice> getDevices() {
-        return devices.values();
-    }
-
-    public VirtualDevice getDevice(String id) {
-        return devices.get(id);
-    }
-
-    /**
-     * Sender drops a packet into the mesh by handing it to their own device.
-     */
-    public void inject(String senderDeviceId, MeshPacket packet) {
-        VirtualDevice sender = devices.get(senderDeviceId);
-        if (sender == null) throw new IllegalArgumentException("Unknown device: " + senderDeviceId);
-        sender.hold(packet);
-        log.info("Packet {} injected at {} (TTL={})",
-                packet.getPacketId().substring(0, 8), senderDeviceId, packet.getTtl());
-    }
-
-    /**
-     * One round of gossip. Every device shares everything it has with every
-     * other device. TTL is decremented per hop; packets at TTL 0 stay where
-     * they are but are not forwarded further.
-     *
-     * Real BLE gossip would be pair-by-pair when devices come into range.
-     * For the demo we let everyone gossip with everyone in one round, which
-     * is equivalent to "fast-forward N rounds of pairwise gossip".
-     */
-    public GossipResult gossipOnce() {
-        int transfers = 0;
-        List<VirtualDevice> deviceList = new ArrayList<>(devices.values());
-
-        // Snapshot what each device holds at the start of this round, so
-        // we don't gossip the same packet through 5 devices in 1 step.
-        Map<String, List<MeshPacket>> snapshot = new HashMap<>();
-        for (VirtualDevice d : deviceList) {
-            snapshot.put(d.getDeviceId(), new ArrayList<>(d.getHeldPackets()));
+        public VirtualDevice(String id, boolean hasInternet) {
+            this.id = id;
+            this.hasInternet = hasInternet;
         }
 
-        for (VirtualDevice src : deviceList) {
-            for (MeshPacket pkt : snapshot.get(src.getDeviceId())) {
-                if (pkt.getTtl() <= 0) continue;
-                for (VirtualDevice dst : deviceList) {
-                    if (dst == src) continue;
-                    if (dst.holds(pkt.getPacketId())) continue;
-                    MeshPacket copy = new MeshPacket();
-                    copy.setPacketId(pkt.getPacketId());
-                    copy.setTtl(pkt.getTtl() - 1);
-                    copy.setCreatedAt(pkt.getCreatedAt());
-                    copy.setCiphertext(pkt.getCiphertext());
-                    dst.hold(copy);
-                    transfers++;
+        public String getId()                     { return id; }
+        public boolean hasInternet()              { return hasInternet; }
+        public List<MeshPacket> packets()         { return List.copyOf(packets.values()); }
+        public int packetCount()                  { return packets.size(); }
+
+        void add(MeshPacket packet)               { packets.put(packet.getPacketId(), packet); }
+        void remove(String packetId)              { packets.remove(packetId); }
+        List<MeshPacket> snapshot()               { return new ArrayList<>(packets.values()); }
+        List<MeshPacket> drainAll() {
+            List<MeshPacket> all = new ArrayList<>(packets.values());
+            packets.clear();
+            return all;
+        }
+    }
+
+    private final List<VirtualDevice> devices = new CopyOnWriteArrayList<>();
+    private final ActivityLog activity;
+
+    public MeshSimulatorService(ActivityLog activity) {
+        this.activity = activity;
+        reset();   // build the default 4-phone mesh at startup
+    }
+
+    // Rebuild the mesh (also used by POST /api/mesh/reset)
+    public synchronized void reset() {
+        devices.clear();
+        devices.add(new VirtualDevice("phone-pratap", false));     // sender (offline)
+        devices.add(new VirtualDevice("phone-relay-1", false));    // offline
+        devices.add(new VirtualDevice("phone-relay-2", false));    // offline
+        devices.add(new VirtualDevice("phone-bridge-42", true));   // has internet
+        activity.add("Mesh reset: 4 devices online (1 bridge)");
+    }
+
+    public List<VirtualDevice> devices() {
+        return devices;
+    }
+
+    // New encrypted packet enters the mesh at the sender's phone
+    public synchronized void inject(MeshPacket packet) {
+        devices.get(0).add(packet);
+        activity.add("Packet " + shortId(packet.getPacketId())
+                + " injected into phone-pratap (TTL " + packet.getTtl() + ")");
+    }
+
+    // One gossip round: every packet moves exactly one hop forward
+    public synchronized int gossipRound() {
+        int n = devices.size();
+
+        // snapshot so no packet moves twice in the same round
+        Map<String, List<MeshPacket>> before = new LinkedHashMap<>();
+        for (VirtualDevice device : devices) {
+            before.put(device.getId(), device.snapshot());
+        }
+
+        int moved = 0;
+        for (int i = 0; i < n; i++) {
+            VirtualDevice from = devices.get(i);
+            VirtualDevice to = devices.get((i + 1) % n);   // ring order
+            for (MeshPacket packet : before.get(from.getId())) {
+                from.remove(packet.getPacketId());
+                MeshPacket next = packet.hop();            // TTL - 1, hops + 1
+                if (next.getTtl() <= 0) {
+                    activity.add("Packet " + shortId(packet.getPacketId()) + " expired (TTL = 0)");
+                } else {
+                    to.add(next);
+                    moved++;
+                    activity.add("Hop: " + from.getId() + " → " + to.getId()
+                            + " (TTL " + next.getTtl() + ", hops " + next.getHops() + ")");
                 }
             }
         }
-
-        log.info("Gossip round complete: {} packet transfers", transfers);
-        return new GossipResult(transfers, snapshotMap());
+        activity.add("Gossip round finished: " + moved + " packet(s) moved");
+        return moved;
     }
 
-    public Map<String, Integer> snapshotMap() {
-        Map<String, Integer> m = new LinkedHashMap<>();
-        for (VirtualDevice d : devices.values()) {
-            m.put(d.getDeviceId(), d.packetCount());
-        }
-        return m;
-    }
-
-    /**
-     * Returns all packets held by devices with internet — these are what would
-     * be uploaded to the backend the moment they reach connectivity.
-     */
-    public List<BridgeUpload> collectBridgeUploads() {
-        List<BridgeUpload> out = new ArrayList<>();
-        for (VirtualDevice d : devices.values()) {
-            if (!d.hasInternet()) continue;
-            for (MeshPacket pkt : d.getHeldPackets()) {
-                out.add(new BridgeUpload(d.getDeviceId(), pkt));
+    // Bridge Upload: take everything the internet-connected phone is carrying
+    public synchronized List<MeshPacket> takeFromBridge() {
+        List<MeshPacket> held = new ArrayList<>();
+        for (VirtualDevice device : devices) {
+            if (device.hasInternet()) {
+                held.addAll(device.drainAll());
             }
         }
-        return out;
+        activity.add("Bridge drained " + held.size() + " packet(s) for upload");
+        return held;
     }
 
-    public void resetMesh() {
-        devices.values().forEach(VirtualDevice::clear);
+    private static String shortId(String id) {
+        return id.substring(0, 8);
     }
-
-    public record GossipResult(int transfers, Map<String, Integer> deviceCounts) {}
-    public record BridgeUpload(String bridgeNodeId, MeshPacket packet) {}
 }
