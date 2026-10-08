@@ -1,6 +1,6 @@
-# DakPay — Offline Mesh Payment Prototype
+# 💸 DakPay — Offline Mesh Payment Prototype
 
-> **A Spring Boot–based prototype for demonstrating encrypted, offline-first payment routing through a device-to-device mesh network.**
+> **A Spring Boot prototype demonstrating encrypted, offline-first payment routing through a device-to-device mesh network.**
 
 DakPay explores a simple question:
 
@@ -8,125 +8,71 @@ DakPay explores a simple question:
 
 The project simulates that idea on a single computer. A payment is encrypted, placed into a virtual mesh, forwarded between simulated devices, and finally uploaded by an internet-connected bridge node. The backend validates, deduplicates, decrypts, and settles the payment.
 
-> **Important:** DakPay is a learning/portfolio prototype. It is **not a real UPI implementation**, does not connect to NPCI or a bank, and should not be used for real-money transactions.
+> ⚠️ **Important:** DakPay is a learning/portfolio prototype. It is **not a real UPI implementation**, does not connect to NPCI or a bank, and must not be used for real-money transactions.
 
 ---
 
 ## ✨ Highlights
 
-DakPay demonstrates four important engineering concepts:
-
-- 🔐 **Hybrid encryption** using RSA-OAEP and AES-256-GCM.
-- 🔁 **Mesh forwarding** through simulated offline devices.
-- 🛡️ **Idempotent settlement** so duplicate deliveries do not debit the sender multiple times.
-- ⏱️ **Replay/freshness protection** using timestamps and nonces.
-- 💳 **Atomic settlement** using a transactional debit/credit operation.
-- 🧪 **Concurrency testing** for simultaneous duplicate packet delivery.
-- 📊 **Interactive dashboard** for observing devices, balances, transactions, and system activity.
+- 🔐 **Hybrid encryption** — RSA-OAEP wraps an AES-256-GCM session key.
+- 🔁 **Mesh forwarding** — packets hop between simulated offline devices.
+- 🛡️ **Idempotent settlement** — duplicate deliveries debit the sender only once.
+- ⏱️ **Replay/freshness protection** — timestamps and unique nonces.
+- 💳 **Atomic settlement** — debit + credit + ledger write in one transaction.
+- 🧪 **Concurrency tests** — simultaneous duplicate packet delivery.
+- 📊 **Interactive dashboard** — devices, balances, ledger, and activity log.
 
 ---
 
-## 🧩 What DakPay Demonstrates
-
-The complete flow is:
+## 🧩 How It Works
 
 ```text
 Sender
-  │
   │  Create payment
   ▼
-Encrypt payment
+Encrypt payment  (RSA-OAEP + AES-256-GCM)
   │
-  │  RSA-OAEP + AES-256-GCM
   ▼
 Offline Mesh
-  │
   ├── Virtual Device
   ├── Virtual Device
-  └── Bridge Device
-             │
-             │ Internet available
-             ▼
-       Spring Boot Backend
-             │
-             ├── SHA-256 packet hash
-             ├── Idempotency check
-             ├── Decryption
-             ├── Freshness validation
-             └── Transactional settlement
-                    │
-                    ├── Debit sender
-                    ├── Credit receiver
-                    └── Write ledger
+  └── Bridge Device  ──internet──▶  Spring Boot Backend
+                                        ├── SHA-256 packet hash
+                                        ├── Idempotency check
+                                        ├── Decryption
+                                        ├── Freshness validation
+                                        └── Transactional settlement
+                                               ├── Debit sender
+                                               ├── Credit receiver
+                                               └── Write ledger
 ```
 
-The dashboard presents this process visually so the complete concept can be demonstrated without Bluetooth hardware or multiple phones.
+The dashboard presents this process visually, so the whole concept can be demonstrated without Bluetooth hardware or multiple phones.
 
 ---
 
-# 👥 Demo Users
-
-DakPay uses the following demo identities in the dashboard:
+## 👥 Demo Users
 
 | Name | VPA |
 |---|---|
 | **Pratap** | `pratap@demo` |
 | **Singh** | `singh@demo` |
 
-The dashboard has been updated to remove the previous **Alice/Bob** naming and use **Pratap/Singh** instead.
-
-### Backend rename requirement
-
-The supplied dashboard now sends:
-
-```text
-pratap@demo
-singh@demo
-```
-
-Therefore, the backend seed data must use the same VPAs.
-
-If your current `DemoService.java` still creates accounts such as:
-
-```text
-alice@demo
-bob@demo
-```
-
-change those seed records to:
-
-```text
-pratap@demo
-singh@demo
-```
-
-Also update the initial simulated sender device from:
-
-```text
-phone-alice
-```
-
-to:
-
-```text
-phone-pratap
-```
-
-The REST endpoints and business logic do not need to change merely because the demo identities were renamed.
+Seeded by `DemoService` on startup, along with the sender device `phone-pratap` and bridge device `phone-bridge-42`.
 
 ---
 
-# 🛠️ Technology Stack
+## 🛠️ Technology Stack
 
 | Technology | Purpose |
 |---|---|
-| **Java 17+** | Application language |
-| **Spring Boot** | Backend application and REST APIs |
+| **Java 17** | Application language |
+| **Spring Boot 3.5** | Backend application and REST APIs |
 | **Spring Data JPA** | Persistence layer |
 | **H2** | In-memory demonstration database |
 | **Maven Wrapper** | Build and dependency management |
 | **Thymeleaf** | Dashboard serving |
-| **HTML / CSS / JavaScript** | Interactive DakPay dashboard |
+| **HTML / CSS / JavaScript** | Interactive dashboard |
 | **RSA-OAEP** | Encryption of the AES session key |
 | **AES-256-GCM** | Authenticated payload encryption |
 | **SHA-256** | Packet fingerprint / idempotency key |
@@ -134,69 +80,48 @@ The REST endpoints and business logic do not need to change merely because the d
 
 ---
 
-# 🚀 Getting Started
+## 🚀 Getting Started
 
-## Prerequisites
-
-You only need:
+### Prerequisites
 
 - JDK **17 or newer**
 - A terminal
-- An internet connection for the first dependency download
-
-Verify Java:
+- Internet connection for the first dependency download
 
 ```bash
 java -version
 ```
 
-No separately installed Maven is required because the repository contains the Maven Wrapper.
+No separately installed Maven is required — the repository contains the Maven Wrapper.
 
----
-
-## ▶️ Run on Windows
-
-Open PowerShell or Command Prompt in the project directory:
-
-```cmd
-mvnw.cmd spring-boot:run
-```
-
-If PowerShell does not recognize the wrapper, use:
+### Run on Windows
 
 ```powershell
 .\mvnw.cmd spring-boot:run
 ```
 
----
-
-## ▶️ Run on macOS / Linux
+### Run on macOS / Linux
 
 ```bash
+chmod +x mvnw        # first time only
 ./mvnw spring-boot:run
 ```
 
----
+### Open DakPay
 
-## 🌐 Open DakPay
-
-After Spring Boot starts successfully, open:
+Once Spring Boot starts, open:
 
 ```text
 http://localhost:8080
 ```
 
-You should see the **DakPay Offline Mesh** dashboard.
-
-The dashboard automatically refreshes the mesh state, account balances, transaction ledger, and activity log.
+The dashboard automatically refreshes mesh state, balances, ledger, and the activity log.
 
 ---
 
-# 🎬 How to Demonstrate DakPay
+## 🎬 How to Demonstrate DakPay
 
-## Step 1 — Create a payment
-
-Select:
+### Step 1 — Create a payment
 
 ```text
 Sender   → Pratap
@@ -205,350 +130,80 @@ Amount   → ₹500
 PIN      → 1234
 ```
 
-Then click:
+Click **Send to Mesh**. The backend builds a payment instruction (sender, receiver, amount, PIN data, unique nonce, timestamp) and encrypts it before placing it into the virtual mesh.
 
-**Send to Mesh**
+### Step 2 — Run a gossip round
 
-The backend creates a payment instruction containing information such as:
+Click **Run Gossip Round**. The mesh simulator forwards packets between virtual devices. Each hop reduces the packet's TTL — simulating devices carrying a payment until one gets connectivity.
 
-- Sender VPA
-- Receiver VPA
-- Amount
-- PIN-related data
-- Unique nonce
-- Timestamp
+### Step 3 — Upload from the bridge
 
-The payment payload is encrypted before it is placed into the virtual mesh.
+Click **Bridge Upload**. The simulated bridge phone (now "online") sends the encrypted packet to `POST /api/bridge/ingest`, and the backend runs the validation + settlement pipeline.
 
----
+### Step 4 — Observe settlement
 
-## Step 2 — Run a gossip round
-
-Click:
-
-**Run Gossip Round**
-
-The mesh simulator forwards packets between virtual devices.
-
-Each hop represents a device-to-device transfer.
-
-The packet's TTL is reduced as it moves through the network.
-
-This simulates the idea of nearby devices carrying a payment until one of them obtains connectivity.
+- **Account Balances** — sender debited, receiver credited.
+- **Transaction Ledger** — transaction ID, sender, receiver, amount, status, bridge node, hop count, settlement time.
 
 ---
 
-## Step 3 — Upload from the bridge
-
-Click:
-
-**Bridge Upload**
-
-The simulated bridge device represents a phone that has moved into an area with internet connectivity.
-
-It sends the encrypted packet to:
-
-```text
-POST /api/bridge/ingest
-```
-
-The backend then performs the validation and settlement pipeline.
-
----
-
-## Step 4 — Observe settlement
-
-After successful ingestion, check:
-
-### Account Balances
-
-The sender is debited and the receiver is credited.
-
-### Transaction Ledger
-
-The transaction appears with information such as:
-
-- Transaction ID
-- Sender
-- Receiver
-- Amount
-- Status
-- Bridge node
-- Hop count
-- Settlement time
-
----
-
-# 🔐 Security Design
-
-## 1. Hybrid Encryption
-
-DakPay uses:
-
-```text
-RSA-OAEP
-   +
-AES-256-GCM
-```
-
-RSA is used to protect the randomly generated AES key, while AES-GCM encrypts the actual payment payload.
-
-Conceptually:
-
-```text
-Payment JSON
-     │
-     ▼
-AES-256-GCM
-     │
-     ▼
-Encrypted Payload
-
-AES Key
-   │
-   ▼
-RSA-OAEP using server public key
-   │
-   ▼
-Encrypted AES Key
-```
-
-The final encrypted packet contains the protected AES key, IV, and encrypted payload.
-
-### Why AES-GCM?
-
-AES-GCM provides:
-
-- Confidentiality
-- Integrity
-- Authentication
-
-If an intermediary modifies the encrypted payload, GCM authentication fails during decryption.
-
-The mesh therefore carries an opaque encrypted packet instead of readable payment information.
-
----
-
-# 🔁 Idempotency
-
-Offline networks can deliver the same packet more than once.
-
-For example:
-
-```text
-Bridge A ──┐
-           ├── Same packet ──> Backend
-Bridge B ──┤
-Bridge C ──┘
-```
-
-Without idempotency:
-
-```text
-₹500 × 3 deliveries = ₹1500 debit
-```
-
-That would be incorrect.
-
-DakPay calculates a SHA-256 hash of the ciphertext and attempts to claim it atomically.
-
-Conceptually:
-
-```java
-Instant previous = seen.putIfAbsent(packetHash, now);
-return previous == null;
-```
-
-Only the first delivery is allowed to continue.
-
-Other deliveries become:
-
-```text
-DUPLICATE_DROPPED
-```
-
-This protects the sender from being charged multiple times for the same packet.
-
----
-
-# ⏱️ Replay Protection
-
-DakPay uses two complementary mechanisms.
-
-### Freshness timestamp
-
-The encrypted payment includes a timestamp.
-
-The backend rejects packets that are outside the accepted freshness window.
-
-### Unique nonce
-
-Every payment instruction receives a unique nonce.
-
-Therefore:
-
-```text
-Pratap → Singh ₹500
-Nonce A
-
-Pratap → Singh ₹500
-Nonce B
-```
-
-These represent two different payment instructions.
-
-A replay of the exact same packet can then be identified through the same ciphertext/hash.
-
----
-
-# 💳 Transaction Settlement
-
-The settlement layer performs the following operations together:
-
-```text
-Debit sender
-      │
-      ▼
-Credit receiver
-      │
-      ▼
-Write transaction ledger
-```
-
-The operation is wrapped in a database transaction.
-
-The `Account` entity also uses optimistic locking as an additional protection against concurrent updates.
-
----
-
-# 🏗️ Project Architecture
+## 🏗️ Project Architecture
 
 ```text
 DakPay
 │
 ├── src/main/java/com/demo/upimesh/
-│   │
-│   ├── model/
-│   │   ├── Account.java
-│   │   ├── AccountRepository.java
-│   │   ├── Transaction.java
-│   │   ├── TransactionRepository.java
-│   │   ├── MeshPacket.java
-│   │   └── PaymentInstruction.java
-│   │
-│   ├── service/
-│   │   ├── BridgeIngestionService.java
-│   │   ├── DemoService.java
-│   │   ├── IdempotencyService.java
-│   │   ├── MeshSimulatorService.java
-│   │   ├── SettlementService.java
-│   │   └── VirtualDevice.java
-│   │
+│   ├── model/          Account.java
+│   │                   MeshPacket.java
+│   │                   PaymentInstruction.java
+│   │                   PaymentTransaction.java
+│   ├── repo/           AccountRepository.java
+│   │                   TransactionRepository.java
+│   ├── service/        DemoService.java
+│   │                   HybridCryptoService.java
+│   │                   IdempotencyService.java
+│   │                   MeshSimulatorService.java
+│   │                   SettlementService.java
+│   │                   ActivityLog.java
+│   ├── web/            DashboardController.java
+│   │                   ApiController.java
+│   │                   BridgeController.java
+│   │                   ApiExceptionHandler.java
 │   └── UpiMeshApplication.java
 │
 ├── src/main/resources/
-│   ├── templates/
-│   │   └── dashboard.html
+│   ├── templates/dashboard.html
 │   └── application.properties
 │
-├── src/test/
+├── src/test/java/com/demo/upimesh/
+│   ├── HybridCryptoServiceTest.java
 │   └── IdempotencyConcurrencyTest.java
 │
+├── .gitignore
+├── mvnw / mvnw.cmd
 ├── pom.xml
-├── mvnw
-├── mvnw.cmd
 └── README.md
 ```
 
-> The current Java package/class names are retained from the original implementation. The **product/project name** presented to users is now **DakPay**.
+---
+
+## 📁 Important Components
+
+| Component | Responsibility |
+|---|---|
+| **DemoService** | Seeds demo accounts/devices; builds and injects sender-side payment packets. |
+| **HybridCryptoService** | RSA-OAEP key wrapping, AES-256-GCM payload encryption, SHA-256 packet hashing. |
+| **MeshSimulatorService** | Simulates the offline mesh: device ring, gossip rounds, TTL, bridge flush. |
+| **IdempotencyService** | Claims a packet hash atomically (`ConcurrentHashMap`) so only the first delivery proceeds. |
+| **SettlementService** | Transactional debit + credit + ledger insert, with optimistic locking on accounts. |
+| **ActivityLog** | Keeps the in-memory activity feed shown on the dashboard. |
+| **BridgeController** | Public ingestion endpoint used by "online" devices (`/api/bridge/ingest`). |
+| **ApiController** | JSON API for the dashboard (accounts, transactions, mesh state, demo actions). |
+| **DashboardController** | Serves the Thymeleaf dashboard at `/`. |
 
 ---
 
-# 📁 Important Components
-
-## `DemoService.java`
-
-Responsible for demonstration setup and seeded accounts.
-
-It also simulates the sender-side packet creation.
-
----
-
-## `MeshSimulatorService.java`
-
-Simulates the offline device mesh and packet gossip.
-
-It models how a packet can move between virtual devices.
-
----
-
-## `VirtualDevice.java`
-
-Represents an individual simulated phone/device.
-
-A device may:
-
-- Hold packets
-- Forward packets
-- Act as a bridge when internet is available
-
----
-
-## `BridgeIngestionService.java`
-
-This is the central backend ingestion pipeline:
-
-```text
-Receive packet
-     ↓
-SHA-256 hash
-     ↓
-Idempotency claim
-     ↓
-Decrypt
-     ↓
-Freshness validation
-     ↓
-Settlement
-```
-
----
-
-## `IdempotencyService.java`
-
-Prevents the same encrypted payment from being processed more than once.
-
-The demo implementation uses an in-memory `ConcurrentHashMap`.
-
----
-
-## `SettlementService.java`
-
-Performs the transactional:
-
-```text
-Debit
-Credit
-Ledger insert
-```
-
-operation.
-
----
-
-## `HybridCryptoService.java`
-
-Handles:
-
-```text
-RSA-OAEP
-AES-256-GCM
-SHA-256 ciphertext hashing
-```
-
----
-
-# 🌐 REST API
+## 🌐 REST API
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -564,16 +219,11 @@ SHA-256 ciphertext hashing
 | `POST` | `/api/bridge/ingest` | Receive an encrypted bridge packet |
 | `GET` | `/h2-console` | H2 database console |
 
----
-
-# 📦 Bridge Ingestion Request
-
-Example:
+### Bridge ingestion request
 
 ```http
 POST /api/bridge/ingest
 Content-Type: application/json
-
 X-Bridge-Node-Id: phone-bridge-42
 X-Hop-Count: 3
 ```
@@ -587,278 +237,159 @@ X-Hop-Count: 3
 }
 ```
 
-Possible outcomes include:
-
-```text
-SETTLED
-DUPLICATE_DROPPED
-INVALID
-```
+Possible outcomes: `SETTLED`, `DUPLICATE_DROPPED`, `INVALID`.
 
 ---
 
-# 🧪 Testing
+## 🔐 Security Design
 
-Run the complete test suite:
-
-### Windows
-
-```cmd
-mvnw.cmd test
-```
-
-### macOS / Linux
-
-```bash
-./mvnw test
-```
-
-The project includes tests covering:
-
-### Encryption round trip
-
-Verifies that encrypted data can be correctly decrypted.
-
-### Tampered ciphertext
-
-Modifies encrypted data and verifies that the ingestion pipeline rejects it.
-
-### Concurrent duplicate delivery
-
-Simulates three bridge nodes delivering the same packet simultaneously.
-
-The expected behavior is:
+### 1. Hybrid encryption
 
 ```text
-1 × SETTLED
-2 × DUPLICATE_DROPPED
+Payment JSON ──▶ AES-256-GCM ──▶ Encrypted payload
+AES key      ──▶ RSA-OAEP (server public key) ──▶ Encrypted AES key
 ```
 
-The sender should be debited only once.
+RSA protects the random AES key; AES-GCM encrypts the actual payment. GCM also provides integrity and authentication — if anyone modifies the ciphertext in the mesh, decryption fails. The mesh therefore only ever carries an opaque encrypted packet.
+
+### 2. Idempotency
+
+Offline networks deliver the same packet more than once:
+
+```text
+Bridge A ──┐
+Bridge B ──┼── same packet ──▶ Backend
+Bridge C ──┘
+
+Without idempotency: ₹500 × 3 deliveries = ₹1500 debit  ❌
+```
+
+DakPay hashes the ciphertext (SHA-256) and claims it atomically:
+
+```java
+Instant previous = seen.putIfAbsent(packetHash, now);
+return previous == null;   // only the first delivery continues
+```
+
+Later deliveries become `DUPLICATE_DROPPED`.
+
+### 3. Replay protection
+
+- **Freshness timestamp** — the timestamp lives *inside* the authenticated payload; packets outside the accepted window are rejected.
+- **Unique nonce** — every payment instruction gets a new nonce, so `Pratap → Singh ₹500` twice = two distinct payments, while a byte-identical replay is caught by the ciphertext hash.
+
+### 4. Transactional settlement
+
+```text
+Debit sender ──▶ Credit receiver ──▶ Write ledger
+```
+
+All three happen inside one database transaction; the `Account` entity uses optimistic locking (`@Version`) as extra protection against concurrent updates.
 
 ---
 
-# 🧪 H2 Database
+## 🧪 Testing
 
-The prototype uses an in-memory H2 database.
-
-Typical development configuration:
-
-```text
-JDBC URL: jdbc:h2:mem:upimesh
-Username: sa
-Password: <empty>
+```powershell
+.\mvnw.cmd test          # Windows
+./mvnw test              # macOS / Linux
 ```
 
-The H2 console is intended for development/demo inspection only and should not be exposed in a production deployment.
+Coverage:
+
+| Test | What it proves |
+|---|---|
+| **Encryption round trip** | Encrypted data decrypts back to the original payment. |
+| **Tampered ciphertext** | Any modification makes AES-GCM authentication fail → `INVALID`. |
+| **Concurrent duplicate delivery** | 3 bridges deliver the same packet simultaneously → **1 × SETTLED, 2 × DUPLICATE_DROPPED**, one debit. |
 
 ---
 
-# ⚠️ What Is Simulated?
+## 🗄️ H2 Database
 
-DakPay intentionally simulates several real-world components.
+Configuration lives in `src/main/resources/application.properties`. Typical development values:
+
+```properties
+spring.datasource.url=jdbc:h2:mem:upimesh
+spring.h2.console.enabled=true
+```
+
+- Console: `http://localhost:8080/h2-console`
+- Username: `sa` / empty password
+
+Development/demo inspection only — never expose the H2 console in production.
+
+---
+
+## ⚠️ What Is Simulated?
 
 | Prototype | Production equivalent |
 |---|---|
 | H2 in-memory database | PostgreSQL / MySQL |
 | `ConcurrentHashMap` idempotency | Redis / distributed idempotency store |
-| Generated RSA keypair | HSM / KMS / secure key management |
+| Startup-generated RSA keypair | HSM / KMS / secure key management |
 | Virtual device mesh | Bluetooth Low Energy / Wi-Fi Direct |
-| Demo accounts | Real authenticated/KYC accounts |
-| Local settlement service | Bank/payment-network integration |
+| Demo accounts | Real authenticated / KYC accounts |
+| Local settlement service | Bank / payment-network integration |
 | Simple bridge endpoint | Authenticated bridge infrastructure |
-| Local dashboard | Production monitoring/admin system |
+| Local dashboard | Production monitoring / admin system |
 
 ---
 
-# 🚧 Limitations
+## 🚧 Limitations
 
-DakPay should be presented honestly as a **mesh-routed deferred-settlement prototype**, not as production-ready offline UPI.
+DakPay should be presented honestly as a **mesh-routed deferred-settlement prototype**, not production-ready offline UPI.
 
-### 1. Offline balance verification
-
-Without a trusted offline wallet, the receiver cannot independently prove that the sender has sufficient funds at the moment the payment is created.
-
-### 2. Offline double spending
-
-A malicious sender could create multiple payment instructions before reconnecting.
-
-The backend can reject later conflicting settlements, but that does not provide the same guarantees as a properly funded offline wallet.
-
-### 3. Real Bluetooth networking
-
-The current mesh is software-simulated.
-
-A production implementation would require reliable device discovery, pairing, packet exchange, storage, retry handling, battery management, and platform-specific BLE behavior.
-
-### 4. Authentication
-
-The prototype does not represent the complete authentication, device identity, KYC, fraud detection, and authorization infrastructure required by a real payment system.
-
-### 5. Regulatory and banking integration
-
-DakPay does not connect to:
-
-- NPCI
-- UPI
-- Banks
-- Real payment accounts
-- Real-money settlement systems
+1. **Offline balance verification** — without a trusted offline wallet, the receiver cannot independently prove the sender had sufficient funds when the payment was created.
+2. **Offline double spending** — a malicious sender can create multiple payment instructions before reconnecting; the backend can reject later conflicting settlements, but that is not equivalent to a funded offline wallet.
+3. **Real Bluetooth networking** — the mesh is software-simulated. Production needs discovery, pairing, storage, retries, battery management, and platform-specific BLE behavior.
+4. **Authentication** — no real device identity, KYC, fraud detection, or authorization infrastructure.
+5. **Regulatory integration** — no NPCI, UPI, banks, real accounts, or real-money settlement.
 
 ---
 
-# 🔮 Future Enhancements
+## 🔮 Future Enhancements
 
-Potential next steps include:
-
-- Android client using Kotlin
-- Real BLE mesh communication
-- Signed device identities
-- Mutual TLS for bridge nodes
-- Redis-based distributed idempotency
-- PostgreSQL persistence
-- Hardware-backed key storage
+- Android client (Kotlin) with real BLE mesh
+- Signed device identities + mutual TLS for bridge nodes
+- Redis distributed idempotency, PostgreSQL persistence
+- Hardware-backed key storage (KMS/secure enclave)
 - Offline wallet / pre-funded balance model
-- Stronger device authentication
-- Rate limiting and fraud detection
-- Packet expiry and retry policies
-- Observability with structured logs and metrics
-- Docker deployment
-- Cloud-hosted backend
+- Rate limiting, fraud detection, packet expiry & retry policies
+- Structured logs, metrics, Docker + cloud deployment
 - Production-grade security audit
 
 ---
 
-# 🎯 Why This Project Is Interesting
+## 🎯 Why This Project Is Interesting
 
-DakPay is designed to demonstrate more than a basic CRUD application.
+DakPay is more than a CRUD app — it combines Spring Boot, REST APIs, JPA, database transactions, cryptography, concurrency, idempotency, distributed-systems thinking, and network simulation.
 
-It combines:
-
-```text
-Spring Boot
-   +
-REST APIs
-   +
-JPA
-   +
-Database Transactions
-   +
-Cryptography
-   +
-Concurrency
-   +
-Idempotency
-   +
-Distributed-system concepts
-   +
-Network simulation
-```
-
-The most important engineering idea is that **an unreliable delivery path does not have to result in duplicate financial settlement**.
-
-That makes idempotency, authenticated encryption, replay protection, and transactional consistency central parts of the design.
+The core idea: **an unreliable delivery path does not have to result in duplicate financial settlement.**
 
 ---
 
-# 🖥️ Dashboard
+## 🔧 Troubleshooting
 
-The DakPay dashboard provides:
+**Java is not recognized** → `java -version`; install JDK 17+ and set `JAVA_HOME`.
 
-- Payment creation controls
-- Sender/receiver selection
-- Mesh device status
-- Bridge connectivity status
-- Account balances
-- Transaction ledger
-- Packet IDs
-- Hop counts
-- Idempotency cache information
-- Real-time activity logs
+**Port 8080 in use** → change `server.port` in `src/main/resources/application.properties` and open the new port.
 
-The dashboard refreshes automatically while the application is running.
+**PowerShell won't run the wrapper** → use `.\mvnw.cmd spring-boot:run`.
+
+**Compilation error about `MGF1ParameterSpec`** → it must be imported from `java.security.spec`, not `javax.crypto.spec`.
+
+**Dashboard loads but payment fails** → confirm seed VPAs are exactly `pratap@demo` / `singh@demo` and device `phone-pratap` exists.
+
+**Config changes ignored** → confirm the file is named `application.properties` (not `applications.properties`).
 
 ---
 
-# 🔧 Troubleshooting
+## 📜 License
 
-## Java is not recognized
-
-Verify:
-
-```bash
-java -version
-```
-
-Install JDK 17 or newer and configure `JAVA_HOME` if necessary.
+Educational, demonstration, and portfolio purposes. No separate open-source license is specified.
 
 ---
-
-## Port 8080 is already in use
-
-Change the server port in:
-
-```text
-src/main/resources/application.properties
-```
-
-For example:
-
-```properties
-server.port=8081
-```
-
-Then open:
-
-```text
-http://localhost:8081
-```
-
----
-
-## Maven Wrapper is not recognized in PowerShell
-
-Use:
-
-```powershell
-.\mvnw.cmd spring-boot:run
-```
-
----
-
-## Dashboard loads but payment fails
-
-The updated dashboard sends:
-
-```text
-pratap@demo
-singh@demo
-```
-
-Make sure the backend seed accounts use exactly the same VPAs.
-
-Also verify that the simulated starting device exists with:
-
-```text
-phone-pratap
-```
-
-If your Java code still contains the old demo identities, update those seed values before testing the new dashboard.
-
----
-
-# 📜 License
-
-This project is currently intended for educational, demonstration, and portfolio purposes.
-
-No separate open-source license is currently specified.
-
----
-
-## 👨‍💻 Project
 
 **DakPay — Offline Mesh Payment Prototype**
-
-**Focus:** Offline payment routing • Cryptography • Idempotency • Distributed systems • Spring Boot
-
-> Built as a technical demonstration of how encrypted payment instructions could be transported through an offline device mesh and safely settled after connectivity is restored.
+*Offline payment routing • Cryptography • Idempotency • Distributed systems • Spring Boot*
