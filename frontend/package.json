@@ -1,0 +1,1 @@
+{"name":"dakpay-demo","private":true,"type":"module","scripts":{"test":"node --test payment.test.js"}}

@@ -1,28 +1,30 @@
 package com.demo.upimesh.model;
 
 import jakarta.persistence.*;
+
 import java.math.BigDecimal;
 
+/**
+ * Simulated bank account. In a real system this would live in the bank's core,
+ * not in our service. For the demo, we own the ledger.
+ */
 @Entity
-@Table(name = "accounts")   // "accounts" is not a reserved word in H2
+@Table(name = "accounts")
 public class Account {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
 
-    @Column(unique = true, nullable = false)
-    private String vpa;              // e.g. pratap@demo
+    @Id
+    private String vpa; // Virtual Payment Address, e.g. "alice@demo"
 
     @Column(nullable = false)
-    private String holderName;       // e.g. Pratap
+    private String holderName;
 
     @Column(nullable = false, precision = 19, scale = 2)
-    private BigDecimal balance;      // BigDecimal = exact money, never double
+    private BigDecimal balance;
 
-    @Version
-    private Long version;            // optimistic locking: blocks lost updates
+    @Version  // Optimistic locking — prevents lost updates on concurrent transfers
+    private Long version;
 
-    public Account() {}              // JPA needs this
+    public Account() {}
 
     public Account(String vpa, String holderName, BigDecimal balance) {
         this.vpa = vpa;
@@ -30,10 +32,15 @@ public class Account {
         this.balance = balance;
     }
 
-    public Long getId()              { return id; }
-    public String getVpa()           { return vpa; }
-    public String getHolderName()    { return holderName; }
-    public BigDecimal getBalance()   { return balance; }
-    public Long getVersion()         { return version; }
+    public String getVpa() { return vpa; }
+    public void setVpa(String vpa) { this.vpa = vpa; }
+
+    public String getHolderName() { return holderName; }
+    public void setHolderName(String holderName) { this.holderName = holderName; }
+
+    public BigDecimal getBalance() { return balance; }
     public void setBalance(BigDecimal balance) { this.balance = balance; }
+
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
 }

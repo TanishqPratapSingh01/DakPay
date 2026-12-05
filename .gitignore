@@ -16,3 +16,4 @@ Thumbs.db
 # Logs & local secrets
 *.log
 .env
+.vercel/

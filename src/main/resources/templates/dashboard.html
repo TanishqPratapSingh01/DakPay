@@ -1,1179 +1,781 @@
 <!DOCTYPE html>
-<html lang="en">
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DakPay — Offline Mesh Payment Prototype</title>
-<style>
-  /* ── Reset & Base ─────────────────────────────── */
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  html { scroll-behavior: smooth; }
-  body {
-    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-    background: #0b0e1a;
-    color: #e0e3ef;
-    line-height: 1.6;
-    min-height: 100vh;
-  }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DakPay — Offline UPI Mesh</title>
+    <style>
+        :root {
+            --bg: #070b14;
+            --surface: #0d1422;
+            --surface-2: #111a2b;
+            --border: #1e2a3d;
+            --text: #eef4ff;
+            --muted: #8d9bb2;
+            --primary: #6d7cff;
+            --primary-2: #8c6cff;
+            --success: #27d17f;
+            --danger: #ff5d6c;
+            --warning: #f3b64c;
+            --shadow: 0 18px 50px rgba(0,0,0,.28);
+        }
 
-  /* ── Header ───────────────────────────────────── */
-  .header {
-    background: linear-gradient(135deg, #131729 0%, #1a1f3a 100%);
-    border-bottom: 1px solid #2a2f4d;
-    padding: 20px 32px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  .header-left { display: flex; align-items: center; gap: 14px; }
-  .logo {
-    width: 44px; height: 44px;
-    background: linear-gradient(135deg, #00bfa5, #26c6da);
-    border-radius: 12px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 22px; font-weight: 700; color: #062;
-  }
-  .header h1 { font-size: 24px; font-weight: 700; color: #fff; }
-  .header h1 span { font-weight: 400; color: #9fa8da; font-size: 14px; margin-left: 8px; }
-  .header-badge {
-    background: #332b00; color: #ffcc80; font-size: 12px;
-    padding: 5px 12px; border-radius: 20px; font-weight: 600;
-    border: 1px solid #5c4d00;
-  }
+        * { box-sizing: border-box; }
 
-  /* ── Navigation Tabs ──────────────────────────── */
-  .nav-tabs {
-    display: flex; gap: 0;
-    background: #131729;
-    border-bottom: 2px solid #2a2f4d;
-    padding: 0 32px;
-    position: sticky; top: 0; z-index: 100;
-  }
-  .nav-tab {
-    padding: 14px 28px;
-    font-size: 15px; font-weight: 600;
-    color: #7986cb;
-    cursor: pointer;
-    border: none; background: none;
-    border-bottom: 3px solid transparent;
-    transition: all 0.2s;
-    display: flex; align-items: center; gap: 8px;
-  }
-  .nav-tab:hover { color: #b0bec5; background: rgba(255,255,255,0.03); }
-  .nav-tab.active {
-    color: #00bfa5;
-    border-bottom-color: #00bfa5;
-    background: rgba(0,191,165,0.05);
-  }
-  .nav-tab .tab-icon { font-size: 18px; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont,
+                         "Segoe UI", sans-serif;
+            color: var(--text);
+            background:
+                radial-gradient(circle at 10% 0%, rgba(109,124,255,.16), transparent 32%),
+                radial-gradient(circle at 90% 10%, rgba(140,108,255,.12), transparent 30%),
+                var(--bg);
+        }
 
-  /* ── Section Containers ───────────────────────── */
-  .section { display: none; padding: 28px 32px; max-width: 1200px; margin: 0 auto; }
-  .section.active { display: block; }
+        button, input, select { font: inherit; }
 
-  /* ── Cards ─────────────────────────────────────── */
-  .card {
-    background: #151933;
-    border: 1px solid #252a48;
-    border-radius: 14px;
-    padding: 24px;
-    margin-bottom: 20px;
-  }
-  .card h2 {
-    font-size: 16px; font-weight: 700;
-    color: #b0bec5; text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 16px;
-    display: flex; align-items: center; gap: 10px;
-  }
-  .card h2 .icon { font-size: 20px; }
-  .card h3 {
-    font-size: 15px; font-weight: 600;
-    color: #9fa8da; margin: 18px 0 10px;
-  }
+        .container {
+            width: min(1280px, calc(100% - 36px));
+            margin: 0 auto;
+            padding: 28px 0 50px;
+        }
 
-  /* ── Grid Layouts ─────────────────────────────── */
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
-  @media (max-width: 900px) {
-    .grid-2, .grid-3 { grid-template-columns: 1fr; }
-  }
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 28px;
+        }
 
-  /* ── Documentation Styles ─────────────────────── */
-  .doc-text { font-size: 14px; color: #b0bec5; line-height: 1.7; }
-  .doc-text p { margin-bottom: 12px; }
-  .doc-text strong { color: #e0e3ef; }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 13px;
+        }
 
-  .flow-diagram {
-    background: #0d1025;
-    border: 1px solid #2a2f4d;
-    border-radius: 10px;
-    padding: 24px;
-    font-family: 'Cascadia Code', 'Fira Code', monospace;
-    font-size: 13px;
-    color: #80cbc4;
-    white-space: pre;
-    overflow-x: auto;
-    line-height: 1.8;
-  }
+        .brand-mark {
+            width: 44px;
+            height: 44px;
+            display: grid;
+            place-items: center;
+            border-radius: 13px;
+            background: linear-gradient(135deg, var(--primary), var(--primary-2));
+            box-shadow: 0 10px 30px rgba(109,124,255,.28);
+            font-weight: 900;
+            font-size: 20px;
+        }
 
-  .feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
-  .feature-item {
-    background: #0d1025;
-    border: 1px solid #252a48;
-    border-radius: 10px;
-    padding: 16px;
-  }
-  .feature-item .fi-icon { font-size: 24px; margin-bottom: 8px; }
-  .feature-item .fi-title { font-size: 14px; font-weight: 700; color: #e0e3ef; margin-bottom: 4px; }
-  .feature-item .fi-desc { font-size: 13px; color: #9fa8da; }
+        .brand h1 {
+            margin: 0;
+            font-size: 21px;
+            letter-spacing: -.4px;
+        }
 
-  .api-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .api-table th {
-    text-align: left; padding: 10px 12px;
-    background: #0d1025; color: #9fa8da;
-    font-weight: 600; border-bottom: 2px solid #2a2f4d;
-  }
-  .api-table td { padding: 10px 12px; border-bottom: 1px solid #1e2240; }
-  .api-table tr:hover td { background: rgba(0,191,165,0.04); }
-  .method-badge {
-    display: inline-block; padding: 2px 8px;
-    border-radius: 4px; font-size: 11px; font-weight: 700;
-    font-family: monospace;
-  }
-  .method-get { background: #1b3a2f; color: #66bb6a; }
-  .method-post { background: #3a2e1b; color: #ffa726; }
-  .endpoint { font-family: 'Cascadia Code', monospace; color: #80cbc4; font-size: 13px; }
+        .brand p {
+            margin: 3px 0 0;
+            color: var(--muted);
+            font-size: 12px;
+        }
 
-  .tech-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
-  .tech-item {
-    background: #0d1025; border: 1px solid #252a48; border-radius: 8px;
-    padding: 12px 14px; display: flex; align-items: center; gap: 10px;
-  }
-  .tech-item .ti-name { font-size: 13px; font-weight: 700; color: #e0e3ef; }
-  .tech-item .ti-desc { font-size: 12px; color: #7986cb; }
+        .system-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: rgba(13,20,34,.72);
+            color: var(--muted);
+            font-size: 12px;
+        }
 
-  .code-block {
-    background: #0a0d1a;
-    border: 1px solid #252a48;
-    border-radius: 8px;
-    padding: 16px;
-    font-family: 'Cascadia Code', 'Fira Code', monospace;
-    font-size: 13px;
-    color: #b0bec5;
-    white-space: pre-wrap;
-    overflow-x: auto;
-    margin: 10px 0;
-  }
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--success);
+            box-shadow: 0 0 12px rgba(39,209,127,.7);
+        }
 
-  .warn-box {
-    background: #332b00; border: 1px solid #5c4d00;
-    border-radius: 10px; padding: 14px 18px;
-    color: #ffe082; font-size: 13px;
-    display: flex; align-items: flex-start; gap: 10px;
-    margin-bottom: 18px;
-  }
-  .warn-box .wb-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+        .hero {
+            position: relative;
+            overflow: hidden;
+            padding: 34px;
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            background:
+                linear-gradient(135deg, rgba(109,124,255,.12), rgba(140,108,255,.04)),
+                var(--surface);
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+        }
 
-  .info-box {
-    background: #0d1a33; border: 1px solid #1a3366;
-    border-radius: 10px; padding: 14px 18px;
-    color: #90caf9; font-size: 13px;
-    display: flex; align-items: flex-start; gap: 10px;
-    margin: 12px 0;
-  }
-  .info-box .ib-icon { font-size: 18px; flex-shrink: 0; }
+        .hero::after {
+            content: "";
+            position: absolute;
+            width: 280px;
+            height: 280px;
+            right: -100px;
+            top: -130px;
+            border-radius: 50%;
+            background: rgba(109,124,255,.10);
+            filter: blur(4px);
+        }
 
-  /* ── Demo Section Styles ──────────────────────── */
-  .step-container {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
-  }
-  @media (max-width: 900px) { .step-container { grid-template-columns: 1fr; } }
+        .eyebrow {
+            color: #aeb8ff;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            font-size: 11px;
+            font-weight: 800;
+        }
 
-  .step-card {
-    background: #151933;
-    border: 1px solid #252a48;
-    border-radius: 14px;
-    padding: 24px;
-    position: relative;
-  }
-  .step-card::before {
-    content: attr(data-step);
-    position: absolute; top: -12px; left: 20px;
-    background: linear-gradient(135deg, #00bfa5, #26c6da);
-    color: #062; font-size: 12px; font-weight: 800;
-    padding: 3px 14px; border-radius: 20px;
-    letter-spacing: 0.5px;
-  }
-  .step-card h2 {
-    font-size: 16px; font-weight: 700;
-    color: #e0e3ef; text-transform: none;
-    margin-bottom: 14px; margin-top: 4px;
-  }
+        .hero h2 {
+            margin: 9px 0 10px;
+            font-size: clamp(28px, 4vw, 43px);
+            letter-spacing: -1.4px;
+            max-width: 760px;
+        }
 
-  label.field {
-    display: flex; align-items: center; gap: 10px;
-    margin-bottom: 12px; font-size: 14px; color: #b0bec5;
-  }
-  label.field .field-name {
-    min-width: 80px; font-weight: 600; color: #9fa8da;
-  }
-  select, input[type="number"], input[type="password"] {
-    padding: 9px 14px;
-    border-radius: 8px;
-    border: 1px solid #3a4070;
-    background: #0d1025;
-    color: #e0e3ef;
-    font-size: 14px;
-    flex: 1;
-    max-width: 260px;
-    outline: none;
-    transition: border-color 0.2s;
-  }
-  select:focus, input:focus { border-color: #00bfa5; }
+        .hero p {
+            max-width: 760px;
+            margin: 0;
+            color: var(--muted);
+            line-height: 1.7;
+            font-size: 14px;
+        }
 
-  .btn {
-    padding: 11px 22px;
-    border: none; border-radius: 10px;
-    font-size: 14px; font-weight: 700;
-    cursor: pointer;
-    transition: all 0.2s;
-    display: inline-flex; align-items: center; gap: 8px;
-  }
-  .btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
-  .btn:active { transform: translateY(0); }
-  .btn-primary { background: linear-gradient(135deg, #00bfa5, #26c6da); color: #062; }
-  .btn-secondary { background: #2a3065; color: #b0bec5; }
-  .btn-danger { background: #5c2020; color: #ef9a9a; }
-  .btn-group { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-top: 24px;
+        }
 
-  .status-bar {
-    margin-top: 14px;
-    padding: 10px 14px;
-    border-radius: 8px;
-    font-size: 13px;
-    min-height: 40px;
-    display: flex; align-items: center; gap: 8px;
-    background: #0d1025;
-    border: 1px solid #252a48;
-    color: #80cbc4;
-  }
-  .status-bar.error { border-color: #5c2020; color: #ef9a9a; background: #1a0d0d; }
-  .status-bar.success { border-color: #1b3a2f; color: #66bb6a; background: #0d1a12; }
+        .metric {
+            padding: 15px;
+            border: 1px solid var(--border);
+            border-radius: 15px;
+            background: rgba(7,11,20,.45);
+        }
 
-  /* ── Mesh Visualization ───────────────────────── */
-  .mesh-viz {
-    display: flex; align-items: center; justify-content: center;
-    gap: 8px; padding: 20px 0; flex-wrap: wrap;
-  }
-  .mesh-node {
-    background: #1a1f3a;
-    border: 2px solid #2a2f4d;
-    border-radius: 12px;
-    padding: 14px 16px;
-    text-align: center;
-    min-width: 120px;
-    transition: all 0.3s;
-  }
-  .mesh-node.has-packet {
-    border-color: #00bfa5;
-    box-shadow: 0 0 20px rgba(0,191,165,0.15);
-  }
-  .mesh-node.bridge {
-    border-color: #26c6da;
-    background: #131d33;
-  }
-  .mesh-node .mn-icon { font-size: 28px; margin-bottom: 6px; }
-  .mesh-node .mn-name { font-size: 12px; font-weight: 700; color: #e0e3ef; }
-  .mesh-node .mn-status { font-size: 11px; color: #7986cb; margin-top: 2px; }
-  .mesh-node .mn-packets { margin-top: 6px; }
-  .mesh-arrow {
-    color: #3a4070; font-size: 22px; font-weight: 700;
-    flex-shrink: 0;
-  }
-  .mesh-arrow.active { color: #00bfa5; }
+        .metric-label {
+            color: var(--muted);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: .8px;
+        }
 
-  .packet-pill {
-    display: inline-block;
-    background: #26305a; border-radius: 10px;
-    font-size: 10px; padding: 2px 8px; margin: 2px;
-    color: #80cbc4; font-weight: 600;
-  }
+        .metric-value {
+            margin-top: 7px;
+            font-size: 22px;
+            font-weight: 800;
+        }
 
-  /* ── Data Tables ──────────────────────────────── */
-  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .data-table th {
-    text-align: left; padding: 10px 12px;
-    color: #9fa8da; font-weight: 600;
-    border-bottom: 2px solid #2a2f4d;
-    background: #0d1025;
-    white-space: nowrap;
-  }
-  .data-table td {
-    padding: 10px 12px;
-    border-bottom: 1px solid #1e2240;
-    white-space: nowrap;
-  }
-  .data-table tr:hover td { background: rgba(0,191,165,0.04); }
-  .data-table .empty-row td {
-    text-align: center; color: #7986cb;
-    padding: 24px; font-style: italic;
-  }
+        .workflow {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
 
-  .badge {
-    display: inline-block; padding: 3px 10px;
-    border-radius: 6px; font-size: 11px; font-weight: 700;
-  }
-  .badge-settled { background: #1b3a2f; color: #66bb6a; }
-  .badge-dropped { background: #3a2e1b; color: #ffa726; }
-  .badge-invalid { background: #3a1b1b; color: #ef9a9a; }
+        .step {
+            padding: 18px;
+            border: 1px solid var(--border);
+            border-radius: 17px;
+            background: var(--surface);
+        }
 
-  /* ── Activity Log ─────────────────────────────── */
-  .log-box {
-    background: #0a0d1a;
-    border: 1px solid #252a48;
-    border-radius: 10px;
-    padding: 16px;
-    font-family: 'Cascadia Code', 'Fira Code', monospace;
-    font-size: 12px;
-    color: #7986cb;
-    max-height: 260px;
-    overflow-y: auto;
-    white-space: pre-wrap;
-    line-height: 1.7;
-  }
+        .step-number {
+            width: 30px;
+            height: 30px;
+            display: grid;
+            place-items: center;
+            border-radius: 9px;
+            background: rgba(109,124,255,.14);
+            color: #b7beff;
+            font-weight: 800;
+            font-size: 12px;
+            margin-bottom: 13px;
+        }
 
-  /* ── Idempotency Stats ────────────────────────── */
-  .stat-row {
-    display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap;
-  }
-  .stat-box {
-    background: #0d1025; border: 1px solid #252a48;
-    border-radius: 10px; padding: 12px 18px;
-    text-align: center; flex: 1; min-width: 120px;
-  }
-  .stat-box .sb-value { font-size: 28px; font-weight: 800; color: #00bfa5; }
-  .stat-box .sb-label { font-size: 11px; color: #7986cb; text-transform: uppercase; letter-spacing: 0.5px; }
+        .step strong {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
 
-  /* ── How it works (mini) ──────────────────────── */
-  .guide-steps {
-    display: flex; gap: 0; flex-wrap: wrap;
-    margin: 14px 0;
-  }
-  .guide-step {
-    flex: 1; min-width: 160px;
-    padding: 14px;
-    position: relative;
-  }
-  .guide-step::after {
-    content: '→';
-    position: absolute; right: -8px; top: 50%;
-    transform: translateY(-50%);
-    color: #3a4070; font-size: 20px; font-weight: 700;
-  }
-  .guide-step:last-child::after { content: ''; }
-  .guide-step .gs-num {
-    background: #2a3065; color: #9fa8da;
-    width: 28px; height: 28px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 13px; font-weight: 800; margin-bottom: 8px;
-  }
-  .guide-step .gs-title { font-size: 13px; font-weight: 700; color: #e0e3ef; }
-  .guide-step .gs-desc { font-size: 12px; color: #7986cb; margin-top: 3px; }
+        .step span {
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.55;
+        }
 
-  .key-line { font-size: 12px; color: #5c6bc0; margin-top: 10px; font-family: monospace; }
+        .card {
+            border: 1px solid var(--border);
+            border-radius: 19px;
+            background: rgba(13,20,34,.92);
+            box-shadow: var(--shadow);
+            padding: 20px;
+        }
 
-  /* ── Scrollbar ────────────────────────────────── */
-  ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-track { background: #0b0e1a; }
-  ::-webkit-scrollbar-thumb { background: #2a2f4d; border-radius: 4px; }
-  ::-webkit-scrollbar-thumb:hover { background: #3a4070; }
+        .controls {
+            margin-bottom: 20px;
+        }
 
-  /* ── Comparison table ─────────────────────────── */
-  .compare-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; }
-  .compare-table th {
-    text-align: left; padding: 10px 14px;
-    background: #0d1025; color: #9fa8da; font-weight: 600;
-    border-bottom: 2px solid #2a2f4d;
-  }
-  .compare-table td {
-    padding: 10px 14px; border-bottom: 1px solid #1e2240;
-  }
-  .compare-table td:first-child { color: #80cbc4; font-weight: 600; }
+        .section-heading {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 18px;
+        }
 
-  /* ── Footer ───────────────────────────────────── */
-  .footer {
-    text-align: center; padding: 24px;
-    color: #5c6bc0; font-size: 12px;
-    border-top: 1px solid #1e2240;
-    margin-top: 40px;
-  }
-</style>
+        .section-heading h3 {
+            margin: 0;
+            font-size: 17px;
+        }
+
+        .section-heading p {
+            margin: 5px 0 0;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 150px 130px auto;
+            gap: 10px;
+            align-items: end;
+        }
+
+        label {
+            display: block;
+            color: var(--muted);
+            font-size: 11px;
+            margin: 0 0 6px 2px;
+        }
+
+        input, select {
+            width: 100%;
+            min-height: 42px;
+            color: var(--text);
+            background: #080e19;
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            padding: 9px 12px;
+            outline: none;
+        }
+
+        input:focus, select:focus {
+            border-color: rgba(109,124,255,.8);
+            box-shadow: 0 0 0 3px rgba(109,124,255,.12);
+        }
+
+        .button-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 9px;
+            margin-top: 14px;
+        }
+
+        button {
+            min-height: 40px;
+            border: 0;
+            border-radius: 10px;
+            padding: 9px 14px;
+            cursor: pointer;
+            color: white;
+            background: linear-gradient(135deg, var(--primary), var(--primary-2));
+            font-weight: 700;
+            font-size: 12px;
+            transition: transform .15s ease, opacity .15s ease;
+        }
+
+        button:hover {
+            transform: translateY(-1px);
+            opacity: .94;
+        }
+
+        button.secondary {
+            background: #18243a;
+            border: 1px solid var(--border);
+        }
+
+        button.danger {
+            background: rgba(255,93,108,.12);
+            color: #ff8792;
+            border: 1px solid rgba(255,93,108,.22);
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .device {
+            padding: 13px;
+            margin-bottom: 9px;
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            background: #090f1b;
+        }
+
+        .device.bridge {
+            border-color: rgba(39,209,127,.32);
+            background: rgba(39,209,127,.055);
+        }
+
+        .device.offline { opacity: .86; }
+
+        .device-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .device-name {
+            font-weight: 750;
+            font-size: 13px;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 8px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 800;
+        }
+
+        .badge-online {
+            background: rgba(39,209,127,.12);
+            color: #55e59a;
+        }
+
+        .badge-offline {
+            background: rgba(141,155,178,.10);
+            color: #aab5c8;
+        }
+
+        .packet-id {
+            display: inline-block;
+            margin: 7px 4px 0 0;
+            padding: 3px 6px;
+            border-radius: 5px;
+            background: #111a2b;
+            color: #93a4bd;
+            font: 10px "Cascadia Code", Consolas, monospace;
+        }
+
+        .small {
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        th, td {
+            padding: 12px 10px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        th {
+            color: var(--muted);
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: .8px;
+            font-weight: 800;
+        }
+
+        tbody tr:hover { background: rgba(109,124,255,.035); }
+
+        .balance {
+            color: #65e7a2;
+            font-weight: 800;
+        }
+
+        .status-SETTLED {
+            color: #55e59a;
+            font-weight: 800;
+        }
+
+        .status-REJECTED,
+        .status-INVALID {
+            color: #ff7581;
+            font-weight: 800;
+        }
+
+        .status-DUPLICATE_DROPPED {
+            color: #f4c15d;
+            font-weight: 800;
+        }
+
+        #log {
+            min-height: 100px;
+            max-height: 240px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            padding: 15px;
+            border-radius: 12px;
+            background: #050913;
+            border: 1px solid var(--border);
+            color: #79e6ac;
+            font: 11px/1.65 "Cascadia Code", Consolas, monospace;
+        }
+
+        .footer {
+            margin-top: 24px;
+            color: var(--muted);
+            text-align: center;
+            font-size: 11px;
+        }
+
+        @media (max-width: 1050px) {
+            .form-grid { grid-template-columns: 1fr 1fr 1fr; }
+            .workflow { grid-template-columns: 1fr 1fr; }
+            .metrics { grid-template-columns: 1fr 1fr; }
+        }
+
+        @media (max-width: 760px) {
+            .container { width: min(100% - 22px, 1280px); padding-top: 16px; }
+            .topbar { align-items: flex-start; }
+            .system-status { display: none; }
+            .hero { padding: 24px; }
+            .grid-2, .workflow, .metrics, .form-grid { grid-template-columns: 1fr; }
+        }
+    </style>
 </head>
 <body>
+<div class="container">
 
-<!-- ═══════════════════ HEADER ═══════════════════ -->
-<div class="header">
-  <div class="header-left">
-    <div class="logo">₹</div>
-    <h1>DakPay <span>Offline Mesh Payment Prototype</span></h1>
-  </div>
-  <div class="header-badge">⚠️ Educational Prototype — Not Real UPI</div>
-</div>
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-mark">D</div>
+            <div>
+                <h1>DakPay</h1>
+                <p>Offline Mesh Payment Prototype</p>
+            </div>
+        </div>
+        <div class="system-status">
+            <span class="dot"></span>
+            Spring Boot backend running
+        </div>
+    </header>
 
-<!-- ═══════════════════ NAVIGATION ═══════════════ -->
-<div class="nav-tabs">
-  <button class="nav-tab active" onclick="switchTab('demo')" id="tab-demo">
-    <span class="tab-icon">🚀</span> Use Case &amp; Demo
-  </button>
-  <button class="nav-tab" onclick="switchTab('docs')" id="tab-docs">
-    <span class="tab-icon">📖</span> Documentation
-  </button>
-</div>
-
-<!-- ═══════════════════════════════════════════════ -->
-<!-- ═════ SECTION 1: USE CASE & DEMO ═════════════ -->
-<!-- ═══════════════════════════════════════════════ -->
-<div class="section active" id="section-demo">
-
-  <!-- Quick Guide -->
-  <div class="card">
-    <h2><span class="icon">🗺️</span> How This Demo Works</h2>
-    <div class="doc-text">
-      <p>This demo simulates an <strong>offline payment</strong> travelling through a mesh network of nearby devices.
-         No internet is needed at the time of payment — the encrypted packet hops between phones until one with
-         connectivity uploads it to the backend for settlement.</p>
-    </div>
-    <div class="guide-steps">
-      <div class="guide-step">
-        <div class="gs-num">1</div>
-        <div class="gs-title">Create Payment</div>
-        <div class="gs-desc">Enter sender, receiver, amount & PIN. The payment is encrypted and placed on the sender's phone.</div>
-      </div>
-      <div class="guide-step">
-        <div class="gs-num">2</div>
-        <div class="gs-title">Gossip Rounds</div>
-        <div class="gs-desc">Click "Run Gossip" to hop the packet forward through relay devices toward the bridge.</div>
-      </div>
-      <div class="guide-step">
-        <div class="gs-num">3</div>
-        <div class="gs-title">Bridge Upload</div>
-        <div class="gs-desc">When the packet reaches the bridge phone (has internet), click "Bridge Upload" to send it to the backend.</div>
-      </div>
-      <div class="guide-step">
-        <div class="gs-num">4</div>
-        <div class="gs-title">Settlement</div>
-        <div class="gs-desc">The backend decrypts, validates, deduplicates, and settles — debit sender, credit receiver.</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Step 1 & 2: Send + Mesh Controls -->
-  <div class="step-container">
-    <div class="step-card" data-step="STEP 1 — CREATE PAYMENT">
-      <h2>💳 Send an Offline Payment</h2>
-      <label class="field">
-        <span class="field-name">Sender</span>
-        <select id="sender">
-          <option value="pratap@demo">Pratap (pratap@demo)</option>
-          <option value="singh@demo">Singh (singh@demo)</option>
-        </select>
-      </label>
-      <label class="field">
-        <span class="field-name">Receiver</span>
-        <select id="receiver">
-          <option value="singh@demo">Singh (singh@demo)</option>
-          <option value="pratap@demo">Pratap (pratap@demo)</option>
-        </select>
-      </label>
-      <label class="field">
-        <span class="field-name">Amount ₹</span>
-        <input id="amount" type="number" value="500" min="1" style="max-width:140px">
-      </label>
-      <label class="field">
-        <span class="field-name">PIN</span>
-        <input id="pin" type="password" value="1234" maxlength="4" style="max-width:100px">
-      </label>
-      <div class="info-box">
-        <span class="ib-icon">💡</span>
-        <span>Demo PIN is <strong>1234</strong>. The payment will be encrypted (RSA+AES) and placed on the sender's virtual phone.</span>
-      </div>
-      <button class="btn btn-primary" id="btnSend" onclick="doSend()">
-        🔐 Encrypt &amp; Send to Mesh
-      </button>
-      <div class="status-bar" id="status">Ready — create a payment to begin the demo.</div>
-    </div>
-
-    <div class="step-card" data-step="STEP 2 & 3 — MESH & BRIDGE">
-      <h2>📡 Move Through the Mesh</h2>
-      <div class="doc-text">
-        <p>Each <strong>gossip round</strong> moves every packet one hop forward in the ring.
-           The packet needs <strong>3 hops</strong> to reach the bridge device.</p>
-        <p style="font-size:12px;color:#7986cb">
-          phone-pratap → phone-relay-1 → phone-relay-2 → <strong style="color:#26c6da">phone-bridge-42</strong> (internet)
+    <section class="hero">
+        <div class="eyebrow">Offline-first payment infrastructure</div>
+        <h2>Move a payment through the mesh — even without internet.</h2>
+        <p>
+            DakPay demonstrates deferred-settlement payments where an encrypted transaction
+            travels across nearby virtual devices until an internet-connected bridge reaches
+            the backend. The prototype focuses on encryption, mesh forwarding, replay protection,
+            idempotency, and atomic settlement.
         </p>
-      </div>
-      <div class="btn-group">
-        <button class="btn btn-secondary" id="btnGossip" onclick="doGossip()">📶 Run Gossip Round</button>
-        <button class="btn btn-primary" id="btnFlush" onclick="doFlush()">🌐 Bridge Upload</button>
-        <button class="btn btn-danger" id="btnReset" onclick="doReset()">🔄 Reset Demo</button>
-      </div>
-      <div class="key-line" id="keyline"></div>
-    </div>
-  </div>
 
-  <!-- Mesh Visualization -->
-  <div class="card">
-    <h2><span class="icon">🔗</span> Live Mesh Network</h2>
-    <div class="mesh-viz" id="meshViz">
-      <!-- Populated by JS -->
-    </div>
-    <div class="stat-row" id="stats">
-      <!-- Populated by JS -->
-    </div>
-  </div>
-
-  <!-- Balances + Ledger -->
-  <div class="grid-2">
-    <div class="card">
-      <h2><span class="icon">💰</span> Account Balances</h2>
-      <table class="data-table">
-        <thead><tr><th>Name</th><th>VPA</th><th>Balance</th></tr></thead>
-        <tbody id="balances"></tbody>
-      </table>
-    </div>
-    <div class="card">
-      <h2><span class="icon">📋</span> Transaction Ledger</h2>
-      <div style="overflow-x:auto">
-      <table class="data-table">
-        <thead><tr>
-          <th>Tx ID</th><th>Sender</th><th>Receiver</th><th>Amount</th>
-          <th>Status</th><th>Bridge</th><th>Hops</th><th>Settled</th>
-        </tr></thead>
-        <tbody id="ledger"></tbody>
-      </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- Activity Log -->
-  <div class="card">
-    <h2><span class="icon">📝</span> Activity Log</h2>
-    <pre class="log-box" id="logbox">Loading…</pre>
-  </div>
-
-</div>
-
-<!-- ═══════════════════════════════════════════════ -->
-<!-- ═════ SECTION 2: DOCUMENTATION ═══════════════ -->
-<!-- ═══════════════════════════════════════════════ -->
-<div class="section" id="section-docs">
-
-  <div class="warn-box">
-    <span class="wb-icon">⚠️</span>
-    <span><strong>Important:</strong> DakPay is a learning/portfolio prototype. It is <strong>not a real UPI implementation</strong>,
-    does not connect to NPCI or any bank, and must not be used for real-money transactions.</span>
-  </div>
-
-  <!-- What Is DakPay? -->
-  <div class="card">
-    <h2><span class="icon">🔍</span> What Is DakPay?</h2>
-    <div class="doc-text">
-      <p>DakPay explores a simple question: <strong>What if a payment could be created when the sender has no internet,
-         travel through nearby devices, and reach the backend when one of those devices eventually reconnects?</strong></p>
-      <p>The project simulates that idea on a single computer. A payment is encrypted, placed into a virtual mesh,
-         forwarded between simulated devices, and finally uploaded by an internet-connected bridge node. The backend
-         validates, deduplicates, decrypts, and settles the payment.</p>
-      <p>The name "DakPay" comes from "Dak" (Hindi for postal mail) — like letters handed from person to person
-         until they reach the post office, payments hop through the mesh until they reach the internet.</p>
-    </div>
-  </div>
-
-  <!-- Key Features -->
-  <div class="card">
-    <h2><span class="icon">✨</span> Key Features</h2>
-    <div class="feature-grid">
-      <div class="feature-item">
-        <div class="fi-icon">🔐</div>
-        <div class="fi-title">Hybrid Encryption</div>
-        <div class="fi-desc">RSA-OAEP wraps an AES-256-GCM session key. Tampered ciphertext fails GCM's auth tag.</div>
-      </div>
-      <div class="feature-item">
-        <div class="fi-icon">🔁</div>
-        <div class="fi-title">Mesh Forwarding</div>
-        <div class="fi-desc">Packets hop between simulated offline devices using gossip-style routing with TTL.</div>
-      </div>
-      <div class="feature-item">
-        <div class="fi-icon">🛡️</div>
-        <div class="fi-title">Idempotent Settlement</div>
-        <div class="fi-desc">Duplicate deliveries via multiple bridges debit the sender only once (SHA-256 hash claim).</div>
-      </div>
-      <div class="feature-item">
-        <div class="fi-icon">⏱️</div>
-        <div class="fi-title">Replay Protection</div>
-        <div class="fi-desc">Timestamps and unique nonces inside the encrypted payload prevent replay attacks.</div>
-      </div>
-      <div class="feature-item">
-        <div class="fi-icon">💳</div>
-        <div class="fi-title">Atomic Settlement</div>
-        <div class="fi-desc">Debit + credit + ledger write in one DB transaction. Nothing partial, all or nothing.</div>
-      </div>
-      <div class="feature-item">
-        <div class="fi-icon">🧪</div>
-        <div class="fi-title">Concurrency Tests</div>
-        <div class="fi-desc">3 bridges upload the same packet simultaneously — only 1 settles, 2 are dropped.</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Architecture Flow -->
-  <div class="card">
-    <h2><span class="icon">🏗️</span> System Architecture</h2>
-    <div class="doc-text">
-      <p>The system follows a clear pipeline from payment creation to settlement:</p>
-    </div>
-    <div class="flow-diagram">Sender (Offline Phone)
-  │  Create payment instruction
-  ▼
-Encrypt Payment
-  ├── Generate random AES-256 key
-  ├── Encrypt payment JSON with AES-256-GCM
-  └── Encrypt AES key with RSA-OAEP (server public key)
-  │
-  ▼
-Offline Mesh Network
-  ├── phone-pratap     (sender, offline)
-  ├── phone-relay-1    (relay, offline)
-  ├── phone-relay-2    (relay, offline)
-  └── phone-bridge-42  (bridge, has internet)
-  │
-  ▼ Bridge uploads encrypted packet
-Spring Boot Backend
-  ├── [1] SHA-256 hash → Idempotency check (first delivery only)
-  ├── [2] RSA decrypt AES key → AES-GCM decrypt payload
-  ├── [3] Freshness check (±10 min window)
-  ├── [4] Nonce replay check (unique per payment)
-  └── [5] Transactional settlement
-           ├── Debit sender account
-           ├── Credit receiver account
-           └── Write transaction ledger</div>
-  </div>
-
-  <!-- Security Design -->
-  <div class="card">
-    <h2><span class="icon">🔐</span> Security Design</h2>
-
-    <h3>1. Hybrid Encryption</h3>
-    <div class="doc-text">
-      <p>RSA protects the random AES key; AES-GCM encrypts the actual payment. GCM also provides
-         <strong>integrity and authentication</strong> — if anyone modifies the ciphertext in the mesh, decryption fails.
-         The mesh therefore only ever carries an opaque encrypted packet.</p>
-    </div>
-    <div class="code-block">Payment JSON ──▶ AES-256-GCM ──▶ Encrypted payload
-AES key      ──▶ RSA-OAEP (server public key) ──▶ Encrypted AES key
-
-Combined: { encryptedKey, iv, ciphertext } = one MeshPacket</div>
-
-    <h3>2. Idempotency (Duplicate Prevention)</h3>
-    <div class="doc-text">
-      <p>Offline mesh networks can deliver the same packet more than once via multiple bridge nodes:</p>
-    </div>
-    <div class="code-block">Bridge A ──┐
-Bridge B ──┼── same packet ──▶ Backend
-Bridge C ──┘
-
-Without idempotency: ₹500 × 3 deliveries = ₹1500 debit  ❌
-With idempotency:    ₹500 × 1 settlement  = ₹500 debit   ✅</div>
-    <div class="doc-text">
-      <p>DakPay hashes the ciphertext (SHA-256) and claims it atomically using <code>ConcurrentHashMap.putIfAbsent()</code>.
-         Only the first delivery proceeds to settlement; later deliveries become <code>DUPLICATE_DROPPED</code>.</p>
-    </div>
-
-    <h3>3. Replay Protection</h3>
-    <div class="doc-text">
-      <p><strong>Freshness timestamp</strong> — lives <em>inside</em> the authenticated encrypted payload; packets outside
-         the ±10 minute window are rejected.</p>
-      <p><strong>Unique nonce</strong> — every payment instruction gets a new UUID nonce, so "Pratap → Singh ₹500" twice
-         produces two distinct payments, while a byte-identical replay is caught by the ciphertext hash.</p>
-    </div>
-
-    <h3>4. Transactional Settlement</h3>
-    <div class="doc-text">
-      <p>All three database writes happen inside one <code>@Transactional</code> method. If anything fails, Spring rolls
-         everything back — no partial payments. The <code>Account</code> entity uses <code>@Version</code> (optimistic locking)
-         as extra protection against concurrent updates.</p>
-    </div>
-    <div class="code-block">@Transactional
-settle() {
-    debit sender       ─┐
-    credit receiver     ├─ all or nothing
-    write ledger entry  ─┘
-}
-
-Account uses @Version → blocks conflicting concurrent updates</div>
-  </div>
-
-  <!-- API Reference -->
-  <div class="card">
-    <h2><span class="icon">🌐</span> REST API Reference</h2>
-    <div style="overflow-x:auto">
-    <table class="api-table">
-      <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
-      <tbody>
-        <tr>
-          <td><span class="method-badge method-get">GET</span></td>
-          <td class="endpoint">/</td>
-          <td>DakPay dashboard (this page)</td>
-        </tr>
-        <tr>
-          <td><span class="method-badge method-get">GET</span></td>
-          <td class="endpoint">/api/server-key</td>
-          <td>Server RSA public key (algorithm + base64)</td>
-        </tr>
-        <tr>
-          <td><span class="method-badge method-get">GET</span></td>
-          <td class="endpoint">/api/accounts</td>
-          <td>All account balances</td>
-        </tr>
-        <tr>
-          <td><span class="method-badge method-get">GET</span></td>
-          <td class="endpoint">/api/transactions</td>
-          <td>Recent transaction ledger (newest first, max 20)</td>
-        </tr>
-        <tr>
-          <td><span class="method-badge method-get">GET</span></td>
-          <td class="endpoint">/api/activity</td>
-          <td>Activity log lines</td>
-        </tr>
-        <tr>
-          <td><span class="method-badge method-get">GET</span></td>
-          <td class="endpoint">/api/mesh/state</td>
-          <td>Current mesh devices, packets, and idempotency stats</td>
-        </tr>
-        <tr>
-          <td><span class="method-badge method-post">POST</span></td>
-          <td class="endpoint">/api/demo/send</td>
-          <td>Create + encrypt + inject a demo payment into the mesh</td>
-        </tr>
-        <tr>
-          <td><span class="method-badge method-post">POST</span></td>
-          <td class="endpoint">/api/mesh/gossip</td>
-          <td>Execute one mesh gossip round (move packets one hop)</td>
-        </tr>
-        <tr>
-          <td><span class="method-badge method-post">POST</span></td>
-          <td class="endpoint">/api/mesh/flush</td>
-          <td>Upload all packets held by bridge devices</td>
-        </tr>
-        <tr>
-          <td><span class="method-badge method-post">POST</span></td>
-          <td class="endpoint">/api/mesh/reset</td>
-          <td>Reset mesh + idempotency state (balances preserved)</td>
-        </tr>
-        <tr>
-          <td><span class="method-badge method-post">POST</span></td>
-          <td class="endpoint">/api/bridge/ingest</td>
-          <td>External bridge ingestion endpoint (accepts encrypted packets)</td>
-        </tr>
-        <tr>
-          <td><span class="method-badge method-get">GET</span></td>
-          <td class="endpoint">/h2-console</td>
-          <td>H2 in-memory database console (dev inspection)</td>
-        </tr>
-      </tbody>
-    </table>
-    </div>
-
-    <h3>Bridge Ingestion Request Example</h3>
-    <div class="code-block">POST /api/bridge/ingest
-Content-Type: application/json
-X-Bridge-Node-Id: phone-bridge-42
-X-Hop-Count: 3
-
-{
-  "packetId": "550e8400-e29b-41d4-a716-446655440000",
-  "ttl": 2,
-  "createdAt": 1730000000000,
-  "encryptedKey": "base64-encoded-rsa-encrypted-aes-key",
-  "iv": "base64-encoded-12-byte-iv",
-  "ciphertext": "base64-encoded-aes-gcm-encrypted-payload"
-}
-
-Possible responses: SETTLED, DUPLICATE_DROPPED, INVALID, REPLAY_REJECTED</div>
-  </div>
-
-  <!-- Tech Stack -->
-  <div class="card">
-    <h2><span class="icon">🛠️</span> Technology Stack</h2>
-    <div class="tech-grid">
-      <div class="tech-item">
-        <div>
-          <div class="ti-name">☕ Java 17</div>
-          <div class="ti-desc">Application language (records, sealed classes)</div>
+        <div class="metrics">
+            <div class="metric">
+                <div class="metric-label">Encryption</div>
+                <div class="metric-value">AES-GCM</div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">Key Exchange</div>
+                <div class="metric-value">RSA-OAEP</div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">Deduplication</div>
+                <div class="metric-value">SHA-256</div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">Settlement</div>
+                <div class="metric-value">Atomic</div>
+            </div>
         </div>
-      </div>
-      <div class="tech-item">
-        <div>
-          <div class="ti-name">🍃 Spring Boot 3.5</div>
-          <div class="ti-desc">Backend framework & REST APIs</div>
-        </div>
-      </div>
-      <div class="tech-item">
-        <div>
-          <div class="ti-name">💾 Spring Data JPA</div>
-          <div class="ti-desc">Database persistence layer</div>
-        </div>
-      </div>
-      <div class="tech-item">
-        <div>
-          <div class="ti-name">🗄️ H2 Database</div>
-          <div class="ti-desc">In-memory demo database</div>
-        </div>
-      </div>
-      <div class="tech-item">
-        <div>
-          <div class="ti-name">📦 Maven Wrapper</div>
-          <div class="ti-desc">Build & dependency management</div>
-        </div>
-      </div>
-      <div class="tech-item">
-        <div>
-          <div class="ti-name">🎨 Thymeleaf</div>
-          <div class="ti-desc">Server-side template rendering</div>
-        </div>
-      </div>
-      <div class="tech-item">
-        <div>
-          <div class="ti-name">🔐 RSA-OAEP</div>
-          <div class="ti-desc">Asymmetric encryption (key wrapping)</div>
-        </div>
-      </div>
-      <div class="tech-item">
-        <div>
-          <div class="ti-name">🔑 AES-256-GCM</div>
-          <div class="ti-desc">Authenticated symmetric encryption</div>
-        </div>
-      </div>
-      <div class="tech-item">
-        <div>
-          <div class="ti-name">#️⃣ SHA-256</div>
-          <div class="ti-desc">Packet fingerprint & idempotency key</div>
-        </div>
-      </div>
-      <div class="tech-item">
-        <div>
-          <div class="ti-name">🧪 JUnit 5</div>
-          <div class="ti-desc">Unit & integration tests</div>
-        </div>
-      </div>
-    </div>
-  </div>
+    </section>
 
-  <!-- Component Architecture -->
-  <div class="card">
-    <h2><span class="icon">📁</span> Project Components</h2>
-    <div style="overflow-x:auto">
-    <table class="api-table">
-      <thead><tr><th>Component</th><th>Responsibility</th></tr></thead>
-      <tbody>
-        <tr><td><strong>DemoService</strong></td><td>Seeds demo accounts/devices; builds and injects sender-side payment packets</td></tr>
-        <tr><td><strong>HybridCryptoService</strong></td><td>RSA-OAEP key wrapping, AES-256-GCM encryption, SHA-256 packet hashing</td></tr>
-        <tr><td><strong>MeshSimulatorService</strong></td><td>Simulates the offline mesh: 4-device ring, gossip rounds, TTL, bridge flush</td></tr>
-        <tr><td><strong>IdempotencyService</strong></td><td>Claims a packet hash atomically (ConcurrentHashMap) — first delivery only</td></tr>
-        <tr><td><strong>SettlementService</strong></td><td>Transactional debit + credit + ledger insert with optimistic locking</td></tr>
-        <tr><td><strong>BridgeIngestionService</strong></td><td>Backend pipeline: hash → decrypt → freshness → nonce → settle</td></tr>
-        <tr><td><strong>ActivityLog</strong></td><td>In-memory activity feed shown on the dashboard (newest first, max 80 lines)</td></tr>
-        <tr><td><strong>ApiController</strong></td><td>JSON API for the dashboard (accounts, transactions, mesh state, demo actions)</td></tr>
-        <tr><td><strong>BridgeController</strong></td><td>Public ingestion endpoint for external bridge devices (/api/bridge/ingest)</td></tr>
-        <tr><td><strong>DashboardController</strong></td><td>Serves this Thymeleaf dashboard at /</td></tr>
-      </tbody>
-    </table>
-    </div>
-  </div>
+    <section class="workflow">
+        <div class="step">
+            <div class="step-number">01</div>
+            <strong>Create payment</strong>
+            <span>Build and encrypt a payment instruction for Pratap or Singh.</span>
+        </div>
+        <div class="step">
+            <div class="step-number">02</div>
+            <strong>Forward through mesh</strong>
+            <span>Virtual devices gossip the encrypted packet from phone to phone.</span>
+        </div>
+        <div class="step">
+            <div class="step-number">03</div>
+            <strong>Bridge to backend</strong>
+            <span>An internet-enabled bridge uploads the packet when connectivity returns.</span>
+        </div>
+        <div class="step">
+            <div class="step-number">04</div>
+            <strong>Verify & settle</strong>
+            <span>Deduplicate, decrypt, validate freshness, then debit and credit atomically.</span>
+        </div>
+    </section>
 
-  <!-- Demo Users -->
-  <div class="card">
-    <h2><span class="icon">👥</span> Demo Users</h2>
+    <section class="card controls">
+        <div class="section-heading">
+            <div>
+                <h3>Payment Simulator</h3>
+                <p>Use the controls below to demonstrate the complete DakPay transaction flow.</p>
+            </div>
+        </div>
+
+        <div class="form-grid">
+            <div>
+                <label for="senderVpa">Sender</label>
+                <select id="senderVpa">
+                    <option value="pratap@demo">Pratap — pratap@demo</option>
+                    <option value="singh@demo">Singh — singh@demo</option>
+                </select>
+            </div>
+
+            <div>
+                <label for="receiverVpa">Receiver</label>
+                <select id="receiverVpa">
+                    <option value="singh@demo">Singh — singh@demo</option>
+                    <option value="pratap@demo">Pratap — pratap@demo</option>
+                </select>
+            </div>
+
+            <div>
+                <label for="amount">Amount (₹)</label>
+                <input type="number" id="amount" value="500" min="1" step="1">
+            </div>
+
+            <div>
+                <label for="pin">PIN</label>
+                <input type="password" id="pin" value="1234" maxlength="4" inputmode="numeric">
+            </div>
+
+            <button onclick="sendPacket()">Send to Mesh</button>
+        </div>
+
+        <div class="button-row">
+            <button class="secondary" onclick="gossip()">Run Gossip Round</button>
+            <button class="secondary" onclick="flushBridges()">Bridge Upload</button>
+            <button class="danger" onclick="resetMesh()">Reset Mesh</button>
+        </div>
+    </section>
+
     <div class="grid-2">
-      <div class="feature-item">
-        <div class="fi-icon">👤</div>
-        <div class="fi-title">Pratap</div>
-        <div class="fi-desc">VPA: <code>pratap@demo</code> · Starting balance: ₹5,000 · Device: phone-pratap</div>
-      </div>
-      <div class="feature-item">
-        <div class="fi-icon">👤</div>
-        <div class="fi-title">Singh</div>
-        <div class="fi-desc">VPA: <code>singh@demo</code> · Starting balance: ₹2,500</div>
-      </div>
-    </div>
-    <div class="info-box" style="margin-top:14px">
-      <span class="ib-icon">ℹ️</span>
-      <span>Accounts are seeded by <code>DemoService</code> on startup. The bridge device <code>phone-bridge-42</code> is also created automatically.
-      Restart the application to reset balances (H2 database is in-memory).</span>
-    </div>
-  </div>
+        <section class="card">
+            <div class="section-heading">
+                <div>
+                    <h3>Mesh Network</h3>
+                    <p>Virtual devices carrying encrypted payment packets.</p>
+                </div>
+            </div>
+            <div id="devices"></div>
+        </section>
 
-  <!-- What Is Simulated -->
-  <div class="card">
-    <h2><span class="icon">⚠️</span> What Is Simulated vs. Production</h2>
-    <div style="overflow-x:auto">
-    <table class="compare-table">
-      <thead><tr><th>This Prototype</th><th>Production Equivalent</th></tr></thead>
-      <tbody>
-        <tr><td>H2 in-memory database</td><td>PostgreSQL / MySQL</td></tr>
-        <tr><td>ConcurrentHashMap idempotency</td><td>Redis / distributed idempotency store</td></tr>
-        <tr><td>Startup-generated RSA keypair</td><td>HSM / KMS / secure key management</td></tr>
-        <tr><td>Virtual device mesh</td><td>Bluetooth Low Energy / Wi-Fi Direct</td></tr>
-        <tr><td>Demo accounts</td><td>Real authenticated / KYC accounts</td></tr>
-        <tr><td>Local settlement service</td><td>Bank / payment-network integration</td></tr>
-        <tr><td>Simple bridge endpoint</td><td>Authenticated bridge infrastructure</td></tr>
-      </tbody>
-    </table>
-    </div>
-  </div>
+        <section class="card">
+            <div class="section-heading">
+                <div>
+                    <h3>Account Balances</h3>
+                    <p>Current balances maintained by the demo settlement layer.</p>
+                </div>
+            </div>
 
-  <!-- Getting Started -->
-  <div class="card">
-    <h2><span class="icon">🚀</span> Getting Started</h2>
-    <div class="doc-text">
-      <p><strong>Prerequisites:</strong> JDK 17 or newer, a terminal, and internet for the first dependency download.</p>
+            <div class="table-wrap">
+                <table id="accounts-table">
+                    <thead>
+                    <tr><th>VPA</th><th>Account Holder</th><th>Balance</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <p class="small" id="cacheInfo"></p>
+        </section>
     </div>
-    <h3>Run on Windows</h3>
-    <div class="code-block">.\mvnw.cmd spring-boot:run</div>
-    <h3>Run on macOS / Linux</h3>
-    <div class="code-block">chmod +x mvnw          # first time only
-./mvnw spring-boot:run</div>
-    <h3>Run Tests</h3>
-    <div class="code-block">.\mvnw.cmd test          # Windows
-./mvnw test              # macOS / Linux</div>
-    <div class="info-box" style="margin-top:14px">
-      <span class="ib-icon">💡</span>
-      <span>Once Spring Boot starts, open <code>http://localhost:8080</code> to access this dashboard.
-      The H2 database console is available at <code>http://localhost:8080/h2-console</code> (username: <code>sa</code>, no password).</span>
+
+    <section class="card" style="margin-bottom:20px;">
+        <div class="section-heading">
+            <div>
+                <h3>Transaction Ledger</h3>
+                <p>Settlement history returned by the Spring Boot API.</p>
+            </div>
+        </div>
+
+        <div class="table-wrap">
+            <table id="tx-table">
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>From</th>
+                    <th>To</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Bridge</th>
+                    <th>Hops</th>
+                    <th>Settled</th>
+                </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="section-heading">
+            <div>
+                <h3>System Activity</h3>
+                <p>Live events from the DakPay simulation.</p>
+            </div>
+        </div>
+        <div id="log"></div>
+    </section>
+
+    <div class="footer">
+        DakPay • Offline Mesh Payment Prototype • For learning, demonstration and portfolio use
     </div>
-  </div>
-
-  <!-- Testing -->
-  <div class="card">
-    <h2><span class="icon">🧪</span> Test Coverage</h2>
-    <div style="overflow-x:auto">
-    <table class="api-table">
-      <thead><tr><th>Test</th><th>What It Proves</th></tr></thead>
-      <tbody>
-        <tr><td><strong>Encryption round trip</strong></td><td>Encrypted data decrypts back to the original payment instruction</td></tr>
-        <tr><td><strong>Tampered ciphertext</strong></td><td>Any modification makes AES-GCM authentication fail → INVALID</td></tr>
-        <tr><td><strong>SHA-256 stability</strong></td><td>Same input always produces the same 64-character hex hash</td></tr>
-        <tr><td><strong>Concurrent duplicate delivery</strong></td><td>3 bridges deliver the same packet simultaneously → 1 × SETTLED, 2 × DUPLICATE_DROPPED, one debit</td></tr>
-      </tbody>
-    </table>
-    </div>
-  </div>
-
-</div><!-- /section-docs -->
-
-<!-- ═══════════════════ FOOTER ═══════════════════ -->
-<div class="footer">
-  DakPay — Offline Mesh Payment Prototype · Cryptography · Idempotency · Distributed Systems · Spring Boot
 </div>
 
-<!-- ═══════════════════ JAVASCRIPT ═══════════════ -->
 <script>
-const $ = (id) => document.getElementById(id);
-
-// ── Tab Switching ────────────────────────────────
-function switchTab(tab) {
-  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
-  $('section-' + tab).classList.add('active');
-  $('tab-' + tab).classList.add('active');
-}
-
-// ── API helpers ──────────────────────────────────
-async function api(url, options) {
-  const res = await fetch(url, options);
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || ('Request failed: ' + res.status));
-  return data;
-}
-
-function post(url, body) {
-  return api(url, {
-    method: 'POST',
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined
-  });
-}
-
-// ── Status bar ───────────────────────────────────
-function setStatus(text, type) {
-  const bar = $('status');
-  bar.textContent = text;
-  bar.className = 'status-bar' + (type === 'error' ? ' error' : type === 'success' ? ' success' : '');
-}
-
-// ── Refresh everything ───────────────────────────
-async function refresh() {
-  try {
-    const [state, accounts, txs, lines] = await Promise.all([
-      api('/api/mesh/state'), api('/api/accounts'),
-      api('/api/transactions'), api('/api/activity')
-    ]);
-
-    // ── Mesh visualization ────
-    const deviceIcons = {
-      'phone-pratap': '📱', 'phone-relay-1': '📶',
-      'phone-relay-2': '📶', 'phone-bridge-42': '🌐'
-    };
-    const deviceLabels = {
-      'phone-pratap': "Pratap's Phone", 'phone-relay-1': 'Relay 1',
-      'phone-relay-2': 'Relay 2', 'phone-bridge-42': 'Bridge (Internet)'
-    };
-
-    let meshHtml = '';
-    state.devices.forEach((d, i) => {
-      const hasPacket = d.packets.length > 0;
-      const isBridge = d.internet;
-      meshHtml += `
-        <div class="mesh-node ${hasPacket ? 'has-packet' : ''} ${isBridge ? 'bridge' : ''}">
-          <div class="mn-icon">${deviceIcons[d.id] || '📱'}</div>
-          <div class="mn-name">${deviceLabels[d.id] || d.id}</div>
-          <div class="mn-status">${isBridge ? '🟢 Online' : '🔴 Offline'}</div>
-          <div class="mn-packets">${
-            d.packets.length > 0
-              ? d.packets.map(p =>
-                  `<span class="packet-pill">📦 #${p.packetId.slice(0,6)} TTL:${p.ttl} H:${p.hops}</span>`
-                ).join('')
-              : '<span style="font-size:11px;color:#3a4070">No packets</span>'
-          }</div>
-        </div>`;
-      if (i < state.devices.length - 1) {
-        meshHtml += `<div class="mesh-arrow ${hasPacket ? 'active' : ''}">→</div>`;
-      }
-    });
-    $('meshViz').innerHTML = meshHtml;
-
-    // ── Stats ─────────────────
-    $('stats').innerHTML = `
-      <div class="stat-box">
-        <div class="sb-value">${state.totalPackets}</div>
-        <div class="sb-label">Packets in mesh</div>
-      </div>
-      <div class="stat-box">
-        <div class="sb-value">${state.idempotencyEntries}</div>
-        <div class="sb-label">Packet hashes seen</div>
-      </div>
-      <div class="stat-box">
-        <div class="sb-value">${state.nonceEntries}</div>
-        <div class="sb-label">Nonces claimed</div>
-      </div>
-    `;
-
-    // ── Balances ──────────────
-    $('balances').innerHTML = accounts.map(a => `
-      <tr>
-        <td><strong>${a.holderName}</strong></td>
-        <td><code>${a.vpa}</code></td>
-        <td style="font-weight:700;color:#00bfa5">₹${Number(a.balance).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
-      </tr>`).join('');
-
-    // ── Ledger ────────────────
-    if (txs.length) {
-      $('ledger').innerHTML = txs.map(t => {
-        const badgeClass = t.status === 'SETTLED' ? 'badge-settled'
-          : t.status === 'DUPLICATE_DROPPED' ? 'badge-dropped' : 'badge-invalid';
-        return `<tr>
-          <td><code>${t.transactionId.slice(0,8)}…</code></td>
-          <td>${t.senderVpa}</td>
-          <td>${t.receiverVpa}</td>
-          <td style="font-weight:700">₹${Number(t.amount).toFixed(2)}</td>
-          <td><span class="badge ${badgeClass}">${t.status}</span></td>
-          <td>${t.bridgeNodeId}</td>
-          <td>${t.hopCount}</td>
-          <td>${new Date(t.settledAt).toLocaleTimeString()}</td>
-        </tr>`;
-      }).join('');
-    } else {
-      $('ledger').innerHTML = `<tr class="empty-row"><td colspan="8">No transactions yet — send a payment and run the demo to see results here.</td></tr>`;
+    function log(msg) {
+        const el = document.getElementById('log');
+        el.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg + '\n' + el.textContent;
     }
 
-    // ── Activity log ──────────
-    $('logbox').textContent = lines.length ? lines.join('\n') : 'No activity yet.';
+    async function refresh() {
+        try {
+            const m = await fetch('/api/mesh/state').then(r => r.json());
+            const devicesDiv = document.getElementById('devices');
 
-  } catch (e) {
-    /* server restarting — keep last view */
-  }
-}
+            devicesDiv.innerHTML = m.devices.map(d => `
+                <div class="device ${d.hasInternet ? 'bridge' : 'offline'}">
+                    <div class="device-head">
+                        <span class="device-name">${d.deviceId}</span>
+                        <span class="badge ${d.hasInternet ? 'badge-online' : 'badge-offline'}">
+                            ${d.hasInternet ? '● 4G CONNECTED' : '● OFFLINE'}
+                        </span>
+                    </div>
+                    <div class="small" style="margin-top:6px;">
+                        Holding ${d.packetCount} packet(s)
+                    </div>
+                    <div>${d.packetIds.map(id =>
+                        `<span class="packet-id">${id}</span>`).join('')}</div>
+                </div>
+            `).join('');
 
-// ── Button handlers ──────────────────────────────
-async function doSend() {
-  try {
-    const r = await post('/api/demo/send', {
-      sender: $('sender').value,
-      receiver: $('receiver').value,
-      amount: Number($('amount').value),
-      pin: $('pin').value
-    });
-    setStatus('✅ Encrypted packet #' + r.packetId.slice(0,8) +
-      ' placed on sender\'s phone. Now click "Run Gossip Round" 3 times to move it to the bridge.', 'success');
-  } catch (e) {
-    setStatus('❌ ' + e.message, 'error');
-  }
-  refresh();
-}
+            document.getElementById('cacheInfo').textContent =
+                `Idempotency cache entries: ${m.idempotencyCacheSize}`;
 
-async function doGossip() {
-  try {
-    const r = await post('/api/mesh/gossip');
-    if (r.moved > 0) {
-      setStatus('📶 Gossip round done — ' + r.moved + ' packet(s) moved one hop forward.', 'success');
-    } else {
-      setStatus('📶 Gossip round done — no packets to move. Send a payment first.');
+            const accs = await fetch('/api/accounts').then(r => r.json());
+            document.querySelector('#accounts-table tbody').innerHTML = accs.map(a => `
+                <tr>
+                    <td>${a.vpa}</td>
+                    <td>${a.holderName}</td>
+                    <td class="balance">₹${parseFloat(a.balance).toFixed(2)}</td>
+                </tr>
+            `).join('');
+
+            const txs = await fetch('/api/transactions').then(r => r.json());
+            document.querySelector('#tx-table tbody').innerHTML = txs.map(t => `
+                <tr>
+                    <td>${t.id}</td>
+                    <td>${t.senderVpa}</td>
+                    <td>${t.receiverVpa}</td>
+                    <td class="balance">₹${parseFloat(t.amount).toFixed(2)}</td>
+                    <td class="status-${t.status}">${t.status}</td>
+                    <td>${t.bridgeNodeId}</td>
+                    <td>${t.hopCount}</td>
+                    <td class="small">${t.settledAt ? new Date(t.settledAt).toLocaleTimeString() : '-'}</td>
+                </tr>
+            `).join('');
+        } catch (error) {
+            log('⚠ Unable to refresh dashboard: ' + error.message);
+        }
     }
-  } catch (e) {
-    setStatus('❌ ' + e.message, 'error');
-  }
-  refresh();
-}
 
-async function doFlush() {
-  try {
-    const r = await post('/api/mesh/flush');
-    if (r.length > 0) {
-      const results = r.map(x => x.status).join(', ');
-      const hasSettled = r.some(x => x.status === 'SETTLED');
-      setStatus('🌐 Bridge upload complete: ' + results + (hasSettled ? ' — check balances and ledger!' : ''),
-        hasSettled ? 'success' : '');
-    } else {
-      setStatus('🌐 Bridge has no packets. Run gossip rounds until the packet reaches the bridge device.');
+    async function sendPacket() {
+        const body = {
+            senderVpa: document.getElementById('senderVpa').value,
+            receiverVpa: document.getElementById('receiverVpa').value,
+            amount: parseFloat(document.getElementById('amount').value),
+            pin: document.getElementById('pin').value,
+            ttl: 5,
+            startDevice: 'phone-pratap'
+        };
+
+        try {
+            const r = await fetch('/api/demo/send', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(body)
+            }).then(r => r.json());
+
+            if (!r.packetId) {
+                log('⚠ Payment request failed: ' + JSON.stringify(r));
+                return;
+            }
+
+            log(`✓ Packet ${r.packetId.substring(0, 8)} encrypted & injected at ${r.injectedAt} (TTL ${r.ttl})`);
+            log(`  Ciphertext preview: ${r.ciphertextPreview}`);
+            refresh();
+        } catch (error) {
+            log('⚠ Send failed: ' + error.message);
+        }
     }
-  } catch (e) {
-    setStatus('❌ ' + e.message, 'error');
-  }
-  refresh();
-}
 
-async function doReset() {
-  try {
-    await post('/api/mesh/reset');
-    setStatus('🔄 Mesh and idempotency state reset. Balances are preserved (restart app to reset balances).');
-  } catch (e) {
-    setStatus('❌ ' + e.message, 'error');
-  }
-  refresh();
-}
+    async function gossip() {
+        try {
+            const r = await fetch('/api/mesh/gossip', {method: 'POST'}).then(r => r.json());
+            log(`↻ Gossip round: ${r.transfers} transfer(s) — ${JSON.stringify(r.deviceCounts)}`);
+            refresh();
+        } catch (error) {
+            log('⚠ Gossip failed: ' + error.message);
+        }
+    }
 
-// ── Server key display ───────────────────────────
-api('/api/server-key').then(k => {
-  $('keyline').textContent = '🔑 Server key (' + k.algorithm + '): ' + k.publicKey.slice(0, 40) + '…';
-}).catch(() => {});
+    async function flushBridges() {
+        try {
+            const r = await fetch('/api/mesh/flush', {method: 'POST'}).then(r => r.json());
+            log(`↥ ${r.uploadsAttempted} bridge upload(s)`);
 
-// ── Initial load + auto-refresh ──────────────────
-refresh();
-setInterval(refresh, 3000);
+            r.results.forEach(res => {
+                log(`  ${res.bridgeNode} → packet ${res.packetId} → ${res.outcome}` +
+                    (res.reason ? ` (${res.reason})` : ''));
+            });
+
+            refresh();
+        } catch (error) {
+            log('⚠ Bridge upload failed: ' + error.message);
+        }
+    }
+
+    async function resetMesh() {
+        try {
+            await fetch('/api/mesh/reset', {method: 'POST'});
+            log('↺ Mesh and idempotency cache cleared');
+            refresh();
+        } catch (error) {
+            log('⚠ Reset failed: ' + error.message);
+        }
+    }
+
+    refresh();
+    setInterval(refresh, 3000);
 </script>
 </body>
 </html>

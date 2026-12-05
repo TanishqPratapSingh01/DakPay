@@ -1,43 +1,47 @@
 package com.demo.upimesh.model;
 
-// One encrypted packet travelling through the mesh.
-// Immutable: forwarding creates a NEW copy with TTL-1 and hops+1.
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Min;
+
+/**
+ * The over-the-wire format. This is what hops from phone to phone via Bluetooth.
+ *
+ * The intermediate phones can read the OUTER fields (packetId, ttl, createdAt)
+ * because they need them for routing and dedup. They CANNOT read `ciphertext` —
+ * that's encrypted with the server's public key.
+ *
+ * NOTE on outer-field tampering:
+ *   A malicious intermediate could change `packetId` or `createdAt`. That's why
+ *   we use the ciphertext's hash (not packetId) as the idempotency key on the
+ *   server. The ciphertext is authenticated by hybrid encryption, so any
+ *   tampering inside the encrypted blob is detected on decryption.
+ */
 public class MeshPacket {
-    private final String packetId;
-    private final String encryptedKey;   // AES key, encrypted with server RSA public key
-    private final String iv;             // AES-GCM initialisation vector
-    private final String ciphertext;     // encrypted PaymentInstruction
-    private final long createdAt;
-    private final int ttl;               // time-to-live: dies after too many hops
-    private final int hops;              // how many hops it has taken so far
 
-    public MeshPacket(String packetId, String encryptedKey, String iv,
-                      String ciphertext, long createdAt, int ttl) {
-        this(packetId, encryptedKey, iv, ciphertext, createdAt, ttl, 0);
-    }
+    @NotBlank
+    private String packetId; // UUID, used by intermediates for gossip dedup
 
-    public MeshPacket(String packetId, String encryptedKey, String iv,
-                      String ciphertext, long createdAt, int ttl, int hops) {
-        this.packetId = packetId;
-        this.encryptedKey = encryptedKey;
-        this.iv = iv;
-        this.ciphertext = ciphertext;
-        this.createdAt = createdAt;
-        this.ttl = ttl;
-        this.hops = hops;
-    }
+    @Min(0)
+    private int ttl; // Hops remaining; intermediates decrement it
 
-    // "One hop forward" — returns a new packet, original stays untouched
-    public MeshPacket hop() {
-        return new MeshPacket(packetId, encryptedKey, iv, ciphertext,
-                createdAt, ttl - 1, hops + 1);
-    }
+    @NotNull
+    private Long createdAt; // epoch millis, when sender created the packet
 
-    public String getPacketId()      { return packetId; }
-    public String getEncryptedKey()  { return encryptedKey; }
-    public String getIv()            { return iv; }
-    public String getCiphertext()    { return ciphertext; }
-    public long getCreatedAt()       { return createdAt; }
-    public int getTtl()              { return ttl; }
-    public int getHops()             { return hops; }
+    @NotBlank
+    private String ciphertext; // base64(RSA-encrypted AES key + AES-GCM ciphertext)
+
+    public MeshPacket() {}
+
+    public String getPacketId() { return packetId; }
+    public void setPacketId(String packetId) { this.packetId = packetId; }
+
+    public int getTtl() { return ttl; }
+    public void setTtl(int ttl) { this.ttl = ttl; }
+
+    public Long getCreatedAt() { return createdAt; }
+    public void setCreatedAt(Long createdAt) { this.createdAt = createdAt; }
+
+    public String getCiphertext() { return ciphertext; }
+    public void setCiphertext(String ciphertext) { this.ciphertext = ciphertext; }
 }

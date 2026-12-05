@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DakPay | Offline payment demo</title><link rel="stylesheet" href="./style.css"></head>
+<body>
+<header><a href="#">DakPay<span>.</span></a><a href="#about">How it works</a></header>
+<main>
+<section class="hero"><p class="eyebrow">OFFLINE PAYMENT SIMULATOR</p><h1>Payments beyond connectivity.</h1><p>Explore how nearby devices can carry a payment to an online bridge, even when the sender is offline.</p><a class="primary" href="#demo">Try the demo</a></section>
+<section id="demo"><div class="heading"><h2>Payment playground</h2><button id="reset" class="secondary">Reset demo</button></div><p>All balances are virtual. No real money is involved.</p>
+<div class="balances" id="balances"></div>
+<div class="layout"><section class="panel"><h3>Send a payment</h3><form id="payment"><label for="receiver">Receiver</label><select id="receiver"><option value="bob">Bob</option><option value="carol">Carol</option><option value="dave">Dave</option></select><label for="amount">Amount (₹)</label><input id="amount" type="number" min="0.01" step="0.01" value="500" required><button class="primary" id="send">Send offline payment</button></form><button class="secondary" id="replay" disabled>Replay last packet</button><p id="status" role="status" aria-live="polite">Ready to send.</p></section>
+<section class="panel"><h3>Payment journey</h3><ol id="journey"><li>Sender creates payment</li><li>Payment is encrypted</li><li>Nearby device relays packet</li><li>Online bridge delivers packet</li><li>Demo ledger settles payment</li></ol><p class="muted">Virtual devices · No Bluetooth hardware required</p></section></div>
+<section class="panel history"><h3>Transaction history</h3><div class="table-wrap"><table><thead><tr><th>Receiver</th><th>Amount</th><th>Status</th></tr></thead><tbody id="history"></tbody></table></div></section></section>
+<section id="about" class="panel"><h2>How it works</h2><p>Offline devices carry encrypted payment instructions until a bridge has connectivity. A unique packet ID prevents duplicate settlement.</p><p>This browser demo uses AES-GCM encryption and an in-memory ledger. The original Java implementation uses RSA-OAEP, AES-GCM, Spring Boot and transactional database settlement. Neither version connects to banks or UPI.</p></section>
+</main><footer>DakPay · Educational prototype</footer><script type="module" src="./app.js"></script></body></html>

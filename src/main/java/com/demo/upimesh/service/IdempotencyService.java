@@ -1,46 +1,57 @@
 package com.demo.upimesh.service;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import java.util.Set;
+
+import java.time.Instant;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Two jobs:
- *  1) packet idempotency — same ciphertext delivered 3 times = settle ONCE
- *  2) nonce replay       — same payment instruction replayed = rejected
+ * In-memory idempotency cache. In production this would be Redis with SETNX +
+ * TTL — exactly the same semantics, just distributed across instances.
  *
- * Demo note: in-memory map only. A real system would use Redis.
+ * The contract:
+ *   - claim(hash) returns true on first call, false on every call after that
+ *     (within the TTL window)
+ *   - the operation is atomic — even if 100 threads call claim(hash) at the
+ *     same instant, exactly one returns true
+ *
+ * This is what kills the "three bridges deliver simultaneously" problem.
+ * ConcurrentHashMap.putIfAbsent is the JVM-local equivalent of Redis SETNX.
  */
 @Service
 public class IdempotencyService {
 
-    private final ConcurrentHashMap<String, Long> seenPackets = new ConcurrentHashMap<>();
-    private final Set<String> seenNonces = ConcurrentHashMap.newKeySet();
+    private final Map<String, Instant> seen = new ConcurrentHashMap<>();
 
-    // Returns true only for the FIRST delivery of this packet hash
-    public boolean claimPacket(String packetHash) {
-        return seenPackets.putIfAbsent(packetHash, System.currentTimeMillis()) == null;
+    @Value("${upi.mesh.idempotency-ttl-seconds:86400}")
+    private long ttlSeconds;
+
+    /**
+     * Try to claim a hash. Returns true if this caller is the first; false if
+     * someone else already claimed it (i.e. the packet is a duplicate).
+     */
+    public boolean claim(String packetHash) {
+        Instant now = Instant.now();
+        Instant prev = seen.putIfAbsent(packetHash, now);
+        return prev == null;
     }
 
-    // Undo a claim if decryption/settlement failed (so a legit retry can work)
-    public void releasePacket(String packetHash) {
-        seenPackets.remove(packetHash);
+    public int size() {
+        return seen.size();
     }
 
-    // Returns true only the first time this nonce appears
-    public boolean claimNonce(String nonce) {
-        return seenNonces.add(nonce);
+    /** Periodically evict entries past their TTL so the map doesn't grow forever. */
+    @Scheduled(fixedDelay = 60_000)
+    public void evictExpired() {
+        Instant cutoff = Instant.now().minusSeconds(ttlSeconds);
+        seen.entrySet().removeIf(e -> e.getValue().isBefore(cutoff));
     }
 
-    public void releaseNonce(String nonce) {
-        seenNonces.remove(nonce);
-    }
-
-    public int packetCount()   { return seenPackets.size(); }
-    public int nonceCount()    { return seenNonces.size(); }
-
-    public void reset() {
-        seenPackets.clear();
-        seenNonces.clear();
+    /** Test/demo helper. */
+    public void clear() {
+        seen.clear();
     }
 }
