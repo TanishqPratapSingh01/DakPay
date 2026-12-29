@@ -4,6 +4,7 @@ import com.demo.upimesh.crypto.HybridCryptoService;
 import com.demo.upimesh.model.MeshPacket;
 import com.demo.upimesh.model.PaymentInstruction;
 import com.demo.upimesh.model.Transaction;
+import com.demo.upimesh.model.TransactionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +33,7 @@ public class BridgeIngestionService {
     @Autowired private HybridCryptoService crypto;
     @Autowired private IdempotencyService idempotency;
     @Autowired private SettlementService settlement;
+    @Autowired private TransactionRepository transactions;
 
     @Value("${upi.mesh.packet-max-age-seconds:86400}")
     private long maxAgeSeconds;
@@ -41,7 +43,8 @@ public class BridgeIngestionService {
             String packetHash = crypto.hashCiphertext(packet.getCiphertext());
 
             // ---- Idempotency gate ----
-            if (!idempotency.claim(packetHash)) {
+            Instant claim = idempotency.tryClaim(packetHash);
+            if (claim == null) {
                 log.info("DUPLICATE packet {} from bridge {} — dropped",
                         packetHash.substring(0, 12) + "...", bridgeNodeId);
                 return IngestResult.duplicate(packetHash);
@@ -69,12 +72,25 @@ public class BridgeIngestionService {
             }
 
             // ---- Settle ----
-            Transaction tx = settlement.settle(instruction, packetHash, bridgeNodeId, hopCount);
-            return IngestResult.settled(packetHash, tx);
+            try {
+                // The cache may have expired or been cleared since the last commit.
+                if (transactions.existsByPacketHash(packetHash)) {
+                    return IngestResult.duplicate(packetHash);
+                }
+                Transaction tx = settlement.settle(instruction, packetHash, bridgeNodeId, hopCount);
+                if (tx.getStatus() == Transaction.Status.REJECTED) {
+                    return new IngestResult("REJECTED", packetHash, "insufficient_funds", tx.getId());
+                }
+                return IngestResult.settled(packetHash, tx);
+            } catch (RuntimeException failure) {
+                // The transaction proxy has rolled back. Allow the original packet to be retried.
+                idempotency.release(packetHash, claim);
+                throw failure;
+            }
 
         } catch (Exception e) {
             log.error("Ingestion error: {}", e.getMessage(), e);
-            return IngestResult.invalid("?", "internal_error: " + e.getMessage());
+            return IngestResult.invalid("?", "internal_error");
         }
     }
 

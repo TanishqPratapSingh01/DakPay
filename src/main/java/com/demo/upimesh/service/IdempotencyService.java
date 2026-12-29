@@ -34,9 +34,18 @@ public class IdempotencyService {
      * someone else already claimed it (i.e. the packet is a duplicate).
      */
     public boolean claim(String packetHash) {
+        return tryClaim(packetHash) != null;
+    }
+
+    Instant tryClaim(String packetHash) {
         Instant now = Instant.now();
         Instant prev = seen.putIfAbsent(packetHash, now);
-        return prev == null;
+        return prev == null ? now : null;
+    }
+
+    /** Only the claimant can release its entry after a failed transaction. */
+    void release(String packetHash, Instant claim) {
+        seen.remove(packetHash, claim);
     }
 
     public int size() {

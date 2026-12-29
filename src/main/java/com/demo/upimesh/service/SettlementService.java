@@ -18,11 +18,8 @@ import java.time.Instant;
  * Where the actual ledger update happens. Wrapped in a DB transaction so either
  * BOTH the debit and credit happen, or neither does.
  *
- * The @Version column on Account gives us optimistic locking — if two threads
- * somehow get past idempotency and both try to debit the same account, the
- * second one will fail with OptimisticLockException rather than corrupting
- * the balance. (In a demo the idempotency layer should always catch this first,
- * but defense in depth.)
+ * Different packets may spend the same balance. Lock both rows in a stable
+ * order before checking funds, including when transfers run in opposite directions.
  */
 @Service
 public class SettlementService {
@@ -36,13 +33,13 @@ public class SettlementService {
     public Transaction settle(PaymentInstruction instruction, String packetHash,
                               String bridgeNodeId, int hopCount) {
 
-        Account sender = accounts.findById(instruction.getSenderVpa())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Unknown sender VPA: " + instruction.getSenderVpa()));
-
-        Account receiver = accounts.findById(instruction.getReceiverVpa())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Unknown receiver VPA: " + instruction.getReceiverVpa()));
+        String from = instruction.getSenderVpa();
+        String to = instruction.getReceiverVpa();
+        boolean senderFirst = from.compareTo(to) <= 0;
+        Account first = lockAccount(senderFirst ? from : to);
+        Account second = lockAccount(senderFirst ? to : from);
+        Account sender = senderFirst ? first : second;
+        Account receiver = senderFirst ? second : first;
 
         BigDecimal amount = instruction.getAmount();
         if (amount.signum() <= 0) {
@@ -77,6 +74,11 @@ public class SettlementService {
                 packetHash.substring(0, 12) + "...", bridgeNodeId, hopCount);
 
         return tx;
+    }
+
+    private Account lockAccount(String vpa) {
+        return accounts.findLockedByVpa(vpa)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown VPA: " + vpa));
     }
 
     private Transaction recordRejected(PaymentInstruction instruction, String packetHash,
